@@ -2,8 +2,6 @@
 
 ## After every code change
 
-Run all five — do not skip any:
-
 ```sh
 go build -o gitbin ./cmd/gitbin
 go test ./...
@@ -11,8 +9,6 @@ gofmt -w .
 dprint fmt
 golangci-lint run ./...
 ```
-
-`dprint fmt` formats the markdown, with the settings in `dprint.json`; CI runs `dprint check`.
 
 Tests that access gitbin state must call the package's `withHome(t)` helper. That helper sets `GITBIN_TEST_HOME` and the
 platform home variables to a fresh temporary directory. The store package deliberately refuses to resolve the real user
@@ -34,26 +30,6 @@ A test that wants a font to read as installed makes it with `makeFontFile`, whic
   names carry `.exe` on Windows.
 - A path a test expects is built with `filepath`, and a directory the host chooses (the user font dir) is asked for
   rather than spelled.
-
-## Comments
-
-No comment explains why code does what it does where a unit test can show it: the test is the explanation, and it fails
-when the reasoning stops holding. A comment is only for what no test can show.
-
-## Keeping this file current
-
-Update this file whenever you make changes in these categories — do not wait to be asked:
-
-- **Package added, removed, or renamed** → Project structure section
-- **Manifest schema changes** → Manifest and disk layout section
-- **Install/sync/tidy flow changes** → Key flows section
-- **New or changed conventions** → Conventions or Print formatting section
-
-Keep descriptions conceptual — architecture and intent, not function signatures. If you notice a discrepancy between
-this file and the code, fix the file immediately.
-
-Update `README.md` when user-visible behavior changes: new flags or subcommands, changed command syntax, new install
-steps, or changed output format. README is user-facing; do not document internals there.
 
 ## Cross-compile
 
@@ -82,9 +58,7 @@ The CI pipeline (`.github/workflows/pipeline.yaml`) runs: Version check (skips t
 → Validate (fmt) and Test (lint and tests, on every platform and architecture it ships for, each on its own runner) →
 Release, which creates a GPG-signed tag `v<VERSION>` and runs `goreleaser release --clean` to build and publish
 cross-platform binaries (linux and windows on amd64 and arm64, darwin on arm64) to a public GitHub release. Each archive
-includes `LICENSE`; GoReleaser publishes `SHA256SUMS` and its detached GPG signature. Requires `GPG_PRIVATE_KEY` and
-`GPG_PASSPHRASE` repository secrets. Never create the tag by hand — CI owns tagging, and pushing a `VERSION` bump is by
-itself enough to publish a real public release within about a minute.
+includes `LICENSE`; GoReleaser publishes `SHA256SUMS` and its detached GPG signature.
 
 ## Project structure
 
@@ -692,16 +666,8 @@ closes it), and what failed (the failed table); each item's block in a per-item 
 
 ## Testing on a real host
 
-CI runs the tests on Linux and Windows on x86_64 and arm64, and macOS on arm64. To run them on a machine of your own
-over ssh:
-
-- Windows: build the test binary anywhere (`GOOS=windows go test -c -o <pkg>.test.exe ./<pkg>/`), copy it over and run
-  it there with Git for Windows' `bin` on PATH, for the fake tools. In PowerShell, quote a test flag whole
-  (`'-test.v=true'`): PowerShell splits a bare `-test.v` at its dot.
-- macOS and Windows fold the case of file names: a test that makes two names differing only by case (or a link from one
-  to the other) cannot run there, so test the behavior the folding causes instead.
-- In a Windows ssh login, OpenSSH's own tools (`ssh`, `ssh-keygen`) can lose their output: run what uses them from the
-  desktop session.
+CI runs the tests on Linux and Windows on x86_64 and arm64, and macOS on arm64; the dev skill covers running them on
+another os. On Windows, the fake tools need Git for Windows' `bin` on PATH.
 
 ## Conventions
 
