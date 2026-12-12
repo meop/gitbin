@@ -58,12 +58,17 @@ steps, or changed output format. README is user-facing; do not document internal
 ## Cross-compile
 
 ```sh
+export CGO_ENABLED=0
+
 GOOS=darwin  GOARCH=arm64 go build -o gitbin-darwin-arm64      ./cmd/gitbin
 GOOS=linux   GOARCH=arm64 go build -o gitbin-linux-arm64       ./cmd/gitbin
 GOOS=linux   GOARCH=amd64 go build -o gitbin-linux-amd64       ./cmd/gitbin
 GOOS=windows GOARCH=arm64 go build -o gitbin-windows-arm64.exe ./cmd/gitbin
 GOOS=windows GOARCH=amd64 go build -o gitbin-windows-amd64.exe ./cmd/gitbin
 ```
+
+CI and GoReleaser explicitly set `CGO_ENABLED=0` for every target. Linux release binaries are fully static on both
+architectures, with no libc dependency. Keep tests and release builds using the same cgo setting.
 
 ## Publishing
 

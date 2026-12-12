@@ -16,6 +16,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CGO_ENABLED: '0'
+
 jobs:
   version:
     name: Version
