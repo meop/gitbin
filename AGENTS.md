@@ -70,6 +70,10 @@ GOOS=windows GOARCH=amd64 go build -o gitbin-windows-amd64.exe ./cmd/gitbin
 CI and GoReleaser explicitly set `CGO_ENABLED=0` for every target. Linux release binaries are fully static on both
 architectures, with no libc dependency. Keep tests and release builds using the same cgo setting.
 
+CI uses `ubuntu-latest`, `macos-latest` and `windows-latest` for the native x64/Apple Silicon jobs. Linux ARM64 uses
+`ubuntu-26.04-arm`, and Windows ARM64 uses `windows-11-arm`, because these architectures have no standard floating
+latest label. Linux releases remain fully static with `CGO_ENABLED=0`.
+
 ## Publishing
 
 To cut a release: bump the version in `VERSION` and push to `main`.
