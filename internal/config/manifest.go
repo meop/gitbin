@@ -6,9 +6,7 @@ import (
 	"github.com/meop/gitbin/internal/store"
 )
 
-// The manifest is golie's: gitbin and goup keep the same file, so what reads it
-// (list, sync, remove, tidy) reads one contract. See golie's manifest package
-// for what an entry records and why.
+// The manifest is golie's, one contract for every tool built on it.
 type (
 	PackageEntry = manifest.Entry
 	Manifest     = manifest.Manifest

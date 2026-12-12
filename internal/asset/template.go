@@ -8,9 +8,8 @@ import (
 	"strings"
 )
 
-// The manifest keeps an asset's name, and a bin's path, with the release's
-// version and the host's os and arch in them as placeholders, so a sync to the
-// next release finds the same asset by name rather than by guessing.
+// The manifest keeps an asset's name and a bin's path with these placeholders, so a sync finds the same asset in the
+// next release by name rather than by guessing.
 const (
 	versionToken = "{version}"
 	osToken      = "{os}"
@@ -22,11 +21,8 @@ func HasPlaceholder(s string) bool {
 	return strings.Contains(s, versionToken) || strings.Contains(s, osToken) || strings.Contains(s, archToken)
 }
 
-// Templatize is name with the release's version, as it is in the name (after any
-// "v" the name has), and the host's os and arch, as the matcher knows them, as
-// {version}, {os} and {arch}; name is a file name or a path of them. A name it
-// cannot give back by MatchTemplate is returned as it was, as is one with nothing to replace.
-// pkgName is the package the name is of, which the matcher reads names by.
+// Templatize replaces the release's version (after any "v") and the host's os and arch in name, a file name or path,
+// with {version}, {os} and {arch}. A result MatchTemplate cannot give back returns name unchanged.
 func Templatize(name, version, pkgName string) string {
 	segs := strings.Split(name, "/")
 	for i, seg := range segs {
@@ -87,8 +83,7 @@ func templatizeSegment(seg, version, pkgName string) string {
 	return b.String()
 }
 
-// versionSpans are the places s has version as a whole number, not part of a
-// longer one
+// versionSpans are where s has version as a whole number, not part of a longer one.
 func versionSpans(s, version string) []replacement {
 	if version == "" {
 		return nil
@@ -114,15 +109,12 @@ func versionSpans(s, version string) []replacement {
 
 func isDigitByte(b byte) bool { return b >= '0' && b <= '9' }
 
-// MatchTemplate reports whether name is what tmpl names for this host at version:
-// the version in place of {version}, and any spelling of the host's os and
-// arch in place of {os} and {arch}, in any case.
+// MatchTemplate reports whether name is what tmpl names for this host at version, any spelling of the host's os and
+// arch and any case.
 func MatchTemplate(tmpl, version, name string) bool {
 	return slices.Contains(expansions(tmpl, version), strings.ToLower(name))
 }
 
-// expansions are the lowercased names tmpl can be at version, one for each
-// spelling the host's os and arch go by
 func expansions(tmpl, version string) []string {
 	base := strings.ReplaceAll(strings.ToLower(tmpl), versionToken, strings.ToLower(version))
 	osSpell, archSpell := hostSpellings()
@@ -135,8 +127,7 @@ func expansions(tmpl, version string) []string {
 	return out
 }
 
-// hostSpellings are the names the host's os and arch go by in asset names, as
-// the matcher knows them; a system it does not know is spelled as Go does
+// a system the matcher does not know is spelled as Go does
 func hostSpellings() (osSpell, archSpell []string) {
 	osSpell, ok := osNames[runtime.GOOS]
 	if !ok {
@@ -149,10 +140,8 @@ func hostSpellings() (osSpell, archSpell []string) {
 	return osSpell, archSpell
 }
 
-// Shown is what tmpl names, for output: the one of have (the files there are, such
-// as a release's downloads) that it names at version, else tmpl with version and
-// the host's usual os and arch spelling put in. A name with no placeholder is
-// returned as it is.
+// Shown is what tmpl names, for output: the one of have it names at version, else tmpl filled in with the host's usual
+// spelling.
 func Shown(tmpl, version string, have []string) string {
 	if !HasPlaceholder(tmpl) {
 		return tmpl

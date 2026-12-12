@@ -67,8 +67,7 @@ func TestAbsent(t *testing.T) {
 	}
 }
 
-// releaseForProvider answers each lookup with a release tagged for the call that made it, so a test reads which
-// lookup a version led to off the tag it gets back.
+// releaseForProvider tags each release for the lookup that made it.
 type releaseForProvider struct {
 	stubProvider
 	matched config.Constraint

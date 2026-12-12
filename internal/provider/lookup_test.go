@@ -11,7 +11,6 @@ import (
 	"github.com/meop/gitbin/internal/provider"
 )
 
-// finder is a project as the lookups ask it: its host's latest, its tags, and the releases of them
 type finder struct {
 	latest   provider.Release
 	noLatest bool

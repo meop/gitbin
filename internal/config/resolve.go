@@ -8,13 +8,12 @@ import (
 	"github.com/meop/golie/manifest"
 )
 
-// ParseVersionSuffix splits "fzf@0.70" → ("fzf", "0.70", true).
-// If no "@", returns (name, "", false). The key format is golie's.
+// ParseVersionSuffix splits "fzf@0.70" into ("fzf", "0.70", true), and a name without "@" into (name, "", false).
 func ParseVersionSuffix(arg string) (name, version string, pinned bool) {
 	return manifest.ParseKey(arg)
 }
 
-// ValidateName returns an error if name is not a simple filename (no slashes, no spaces).
+// ValidateName returns an error if name is not a simple filename.
 func ValidateName(name string) error {
 	if name == "" {
 		return fmt.Errorf("package name cannot be empty")
@@ -25,18 +24,13 @@ func ValidateName(name string) error {
 	return nil
 }
 
-// builtinSources maps names that gitbin always knows about without a registry.
 var builtinSources = map[string]string{
 	"gh": RepoGh.Source,
 }
 
-// CanonicalName turns what was typed into the name gitbin knows the package by:
-// the manifest's or the registry's own key for it. A name is taken whole — a key
-// as it is, or an alias of one, case aside — and never as part of one, since
-// every command that reaches here is about to act on what it names. A name
-// that is nobody's comes back unchanged, for the caller to report or search.
-// Keys win over aliases, and the registry is walked in sorted order, so an
-// alias two entries both claim resolves the same way on every run.
+// CanonicalName is the manifest's or the registry's key for what was typed, a key or an alias taken whole, case aside.
+// A name that is nobody's comes back unchanged. Keys win over aliases, and the registry is walked sorted, so a
+// contested alias resolves the same way every run.
 func CanonicalName(name string, manifest *Manifest, reg Registry) string {
 	if manifest != nil {
 		if _, ok := manifest.Sources[name]; ok {
@@ -72,11 +66,8 @@ func CanonicalName(name string, manifest *Manifest, reg Registry) string {
 	return name
 }
 
-// LookupSources are the sources of a bare name, from what is installed, the
-// built-in names and the registry, and never from a lookup on a host. What is
-// installed or built in is one source; the registry has one per distinct source
-// its files give the name. It is the whole of what a bare name resolves by: a
-// name outside these is the user's to give as org/project or host/org/project.
+// LookupSources are a bare name's sources from what is installed, the built-ins and the registry, never a host
+// lookup. What is installed or built in is one source; the registry has one per distinct source.
 func LookupSources(name string, manifest *Manifest, reg Registry) []string {
 	if manifest != nil {
 		if src, ok := manifest.Sources[name]; ok {

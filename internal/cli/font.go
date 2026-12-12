@@ -44,17 +44,14 @@ func ensureFontDir() (string, error) {
 
 func installFont(srcPath, fontsDir string) error {
 	dst := filepath.Join(fontsDir, filepath.Base(srcPath))
-	_ = os.Remove(dst) // fontdrvhost opens fonts with FILE_SHARE_DELETE so Remove succeeds even on in-use files, freeing the path for the subsequent write
+	_ = os.Remove(dst) // fontdrvhost opens fonts with FILE_SHARE_DELETE, so this frees the path even for an in-use font
 	if err := copyFile(srcPath, dst); err != nil {
 		return err
 	}
 	return registerFont(filepath.Base(srcPath), dst)
 }
 
-// staleFontPaths returns the old font paths whose file name is not among the
-// newly installed paths. Fonts live on disk keyed by base name, so an old path
-// sharing a base name with a new one must be kept — uninstalling it would
-// delete the file just written for the new version.
+// Fonts are keyed by base name on disk, so an old path sharing one with a new path must be kept.
 func staleFontPaths(oldFonts map[string]string, newPaths []string) []string {
 	keep := make(map[string]bool, len(newPaths))
 	for _, p := range newPaths {

@@ -15,24 +15,17 @@ import (
 	"github.com/meop/golie/ui"
 )
 
-// fakeGHClient implements provider.Provider in-process, so downloadAllAssets can be
-// unit tested without shelling out to a fake gh binary.
+// fakeGHClient is an in-process provider.Provider.
 type fakeGHClient struct {
 	mu         sync.Mutex
 	downloaded []string
 	failAssets map[string]bool
 
-	// latestRelease/latestReleaseErr control GetLatestRelease's response, and
-	// tagRelease/tagReleaseErr GetReleaseByTag's, for callers (e.g.
-	// syncWedge) that act on a release rather than just downloading assets
-	// by name.
 	latestRelease    provider.Release
 	latestReleaseErr error
 	tagRelease       provider.Release
 	tagReleaseErr    error
-	// downloadContent, when set, makes DownloadAsset write real bytes to
-	// dest/pattern instead of just recording the call — needed by callers
-	// that go on to extract what was "downloaded".
+	// downloadContent makes DownloadAsset write real bytes, for callers that extract what was downloaded.
 	downloadContent []byte
 }
 
@@ -114,15 +107,7 @@ func TestDownloadAllAssets_SkipsAlreadyCached(t *testing.T) {
 	}
 }
 
-// TestDownloadAllAssets_TrailingSepBeforeNextOutput is the regression test for
-// the reported spacing bug: the download block ran tight into whatever the
-// caller printed next (e.g. "bin found" report lines or a summary line), with
-// no blank line between the two sections. downloadAllAssets must request a
-// blank line (via sep/ui.Break) after it finishes, so the next real print gets
-// separated — but only when something actually follows, and only when the
-// download block actually printed something itself (ui.Break is a no-op
-// unless output has already started, so an all-cached, silent batch doesn't
-// manufacture a separator for a section that did nothing).
+// The download block asks for a blank line after it only when it printed something and something follows.
 func TestDownloadAllAssets_RunsTightIntoTheWorkAfterIt(t *testing.T) {
 	t.Run("real download, then more output", func(t *testing.T) {
 		var buf bytes.Buffer

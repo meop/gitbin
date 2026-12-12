@@ -34,9 +34,7 @@ func newDoctorCmd() *cobra.Command {
 }
 
 func runDoctor(cmd *cobra.Command, args []string) error {
-	// doctor is a diagnostic command: it must inspect configuration even when
-	// things are broken, so it loads settings directly instead of going through
-	// initCommand, which would fail fast and acquire locks.
+	// doctor must inspect configuration even when things are broken, so it skips initCommand, which fails fast and locks.
 	cfg, err := config.LoadSettings()
 	if err != nil {
 		ui.Fail("could not load settings: %v", err)

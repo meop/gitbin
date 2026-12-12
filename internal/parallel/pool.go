@@ -16,9 +16,7 @@ type Result[T any] struct {
 	Err   error
 }
 
-// Run executes tasks across at most workers goroutines and returns their
-// results in input order (results[i] corresponds to tasks[i]), regardless of
-// completion order, so callers get deterministic, stable output.
+// Run executes tasks across at most workers goroutines and returns their results in input order.
 func Run[T any](ctx context.Context, tasks []Task[T], workers int) []Result[T] {
 	if workers <= 0 {
 		workers = 5
@@ -34,8 +32,7 @@ func Run[T any](ctx context.Context, tasks []Task[T], workers int) []Result[T] {
 	}
 	close(taskCh)
 
-	// Each worker writes only to results[it.idx]; distinct indices are
-	// independent memory, so no per-element synchronization is needed.
+	// Each worker writes only to its own index, so no synchronization is needed.
 	results := make([]Result[T], len(tasks))
 
 	var wg sync.WaitGroup

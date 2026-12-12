@@ -14,8 +14,7 @@ import (
 	"github.com/meop/gitbin/internal/fakegh"
 )
 
-// rawTool is a release asset that is itself the executable, named as a project
-// that ships bare binaries names it: tool-1.7.1-linux-amd64
+// rawTool is a release asset that is itself the executable: tool-1.7.1-linux-amd64.
 func rawTool(name, ver string) (file string, body []byte) {
 	body = []byte("\x7fELF-bin")
 	switch runtime.GOOS {
@@ -31,7 +30,7 @@ func rawTool(name, ver string) (file string, body []byte) {
 	return file, body
 }
 
-// restOnly has update checks asked by REST, as with no token
+// restOnly has update checks asked by REST, as with no token.
 func restOnly(t *testing.T, e *sourcesEnv) {
 	t.Helper()
 	t.Setenv("GH_TOKEN", "")
@@ -65,11 +64,10 @@ func TestAddThenSync_AssetAndBinAreTemplates(t *testing.T) {
 		t.Errorf("version %q", got.Version)
 	}
 
-	// the next release has other names, which the templates name by its version
 	file2, body2 := rawTool("jq", "1.8.0")
 	e.gh.AddRelease("org/jq", fakegh.Release{Tag: "v1.8.0", Assets: []fakegh.Asset{{Name: file2, Body: body2}, {Name: "jq-1.8.0.tar.gz", Body: []byte("source")}}})
 	e.out.Reset()
-	// a sync that asked anything would have the one reader this holds, which has no answer to give
+	// any prompt would read this empty input and fail
 	ui.SetInput(strings.NewReader(""))
 	if err := runSync(cmdWithContext(), nil, false); err != nil {
 		t.Fatalf("%v\n%s", err, e.out)
@@ -84,7 +82,7 @@ func TestAddThenSync_AssetAndBinAreTemplates(t *testing.T) {
 	}
 }
 
-// a manifest from before templates, with plain names, is still found by the hint
+// a manifest with plain asset names is still found by the hint
 func TestSync_PlainAssetNamesFallBackToTheHint(t *testing.T) {
 	e := installEnv(t)
 	file, body := rawTool("jq", "1.7.1")
@@ -263,7 +261,6 @@ func TestAdd_NeverBlocksOnAPrompt(t *testing.T) {
 	}
 }
 
-// onlyBin is the bin key of a package with one bin, empty when it has another number
 func onlyBin(bin map[string]string) string {
 	if len(bin) != 1 {
 		return ""

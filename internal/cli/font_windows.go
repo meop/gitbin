@@ -19,12 +19,8 @@ func regFontName(fontFile string) string {
 	return strings.TrimSuffix(fontFile, filepath.Ext(fontFile)) + " (TrueType)"
 }
 
-// fontRegistry says where a font is registered. The registry is the real
-// user's whatever home gitbin was pointed at, so the guard that keeps tests out
-// of the real home has to keep them out of HKCU as well: under a test home
-// the registry is stood in for by a directory there, and a test with no test
-// home gets neither — it must not be able to add to or delete from the fonts
-// the person running it has installed.
+// The registry is the real user's whatever home gitbin was pointed at, so under a test home it is stood in for by a
+// directory there, and a test with no test home can neither register nor unregister a font.
 func fontRegistry() (standIn string, real bool) {
 	home, err := store.UserHomeDir()
 	if err != nil {

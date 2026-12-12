@@ -63,8 +63,7 @@ func tokenPath(t *testing.T, host string) string {
 	return path
 }
 
-// login keeps a token GitHub takes, readable by its owner alone, and status
-// then says whose it is
+// login keeps a token GitHub takes, owner-only, and status then says whose it is
 func TestAuthLogin_KeepsATokenGitHubTakes(t *testing.T) {
 	authHome(t)
 	out, err := login(t, fakegh.Token+"\n")
@@ -128,7 +127,7 @@ func TestAuthLogin_GitLab(t *testing.T) {
 	}
 }
 
-// a host that is not known is probed with the token: GitLab's /user, then GitHub Enterprise's
+// an unknown host is probed with the token: GitLab's /user, then GitHub Enterprise's
 func TestAuthLogin_UnknownHostIsProbedWithTheToken(t *testing.T) {
 	authHome(t)
 	probe := fakegh.NewProbe()
@@ -249,8 +248,8 @@ func TestAuth_EnvComesFirstAndLogoutRemovesOnlyTheFile(t *testing.T) {
 	}
 }
 
-// for a host whose provider is not known the variables of either provider that would apply are reported, which for
-// the Enterprise ones is GH_HOST's host alone
+// for a host whose provider is not known, either provider's applicable variables are reported; the Enterprise ones only
+// for GH_HOST's host
 func TestAuth_UnknownProviderReportsEitherProvidersVariables(t *testing.T) {
 	authHome(t)
 	t.Setenv("GH_HOST", "ghe9.example.org")
@@ -265,7 +264,6 @@ func TestAuth_UnknownProviderReportsEitherProvidersVariables(t *testing.T) {
 		t.Errorf("another host has no such variable: %v\n%s", err, out)
 	}
 
-	// status lists GH_HOST's host, its token being from the variable
 	probe := fakegh.NewProbe()
 	probe.GHEUser("ghe9.example.org", "ent", "gary")
 	old := provider.ProbeClient

@@ -12,11 +12,7 @@ import (
 	"github.com/meop/golie/ui"
 )
 
-// TestRunInfo_OrderPreservedAcrossFailureModes exercises info's three phases
-// (local resolution, parallel fetch, sequential print) with one arg failing
-// locally (before any network call), one succeeding, and one failing during
-// the network fetch — and asserts the printed blocks still land in original
-// argument order even though the fetch phase completes out of order.
+// Blocks print in argument order whether an arg fails locally, succeeds, or fails during the fetch.
 func TestRunInfo_OrderPreservedAcrossFailureModes(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})

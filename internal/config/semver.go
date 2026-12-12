@@ -7,9 +7,7 @@ import (
 	"github.com/meop/golie/vers"
 )
 
-// Version pins and junk-stripping are golie's, shared with every tool built on it; these names are how the rest of
-// gitbin has always spelled them. Ordering is gitbin's own: only gitbin meets pre-release tags, since goup installs go's
-// stable releases or exactly the one it is told.
+// Version pins and junk-stripping are golie's. Ordering is gitbin's own, since it meets pre-release tags.
 
 type (
 	PinLevel   = vers.PinLevel
@@ -22,14 +20,11 @@ const (
 	PinExact = vers.PinExact
 )
 
-// ParseConstraint parses a version string into a Constraint. Any leading junk
-// is stripped, so a full literal release tag works as a pin input too.
+// ParseConstraint parses a version string into a Constraint. Leading junk is stripped, so a full release tag works.
 func ParseConstraint(s string) (Constraint, error) { return vers.ParseConstraint(s) }
 
-// CompareVersions returns 1 if a > b, -1 if a < b, 0 if equal, in semver precedence: leading junk is stripped, the
-// numeric parts compare in order (a missing part counts as 0), a release ranks above its pre-releases, and pre-release
-// identifiers compare one by one (numbers numerically and below words, words lexically or by a trailing number, a
-// shorter list first when the rest is equal). Build metadata after "+" is ignored.
+// CompareVersions returns 1 if a > b, -1 if a < b, 0 if equal, by semver precedence after leading junk is stripped. A
+// missing numeric part counts as 0; a word with a trailing number compares by it. Build metadata is ignored.
 func CompareVersions(a, b string) int {
 	an, ap := versionCore(a)
 	bn, bp := versionCore(b)
@@ -56,8 +51,8 @@ func CompareVersions(a, b string) int {
 	return comparePrerelease(ap, bp)
 }
 
-// Matches reports whether tag satisfies the pin: its major, and its minor for a minor pin, or the whole version for
-// an exact one. tag may carry any leading junk (a "v", a package-name prefix, llama.cpp's "b").
+// Matches reports whether tag satisfies the pin: its major, its minor for a minor pin, or the whole version for an
+// exact one. tag may carry any leading junk.
 func Matches(c Constraint, tag string) bool {
 	parts, _ := versionCore(tag)
 	if len(parts) == 0 || parts[0] != c.Major {
@@ -72,14 +67,12 @@ func Matches(c Constraint, tag string) bool {
 	return true
 }
 
-// IsPrerelease reports whether a version or tag carries a pre-release part after its numbers: "v1.2.0-rc.1",
-// "zcode-cli-v3.18.0-rc.1". Build metadata alone ("1.2.0+build.5") is not one.
+// IsPrerelease reports whether v carries a pre-release part after its numbers. Build metadata alone is not one.
 func IsPrerelease(v string) bool {
 	_, pre := versionCore(v)
 	return pre != ""
 }
 
-// versionCore splits a version or tag into its numeric parts and its pre-release identifiers, without the build.
 func versionCore(v string) ([]int, string) {
 	_, ver, trailing, ok := vers.SplitJunk(v)
 	if !ok {
@@ -122,8 +115,6 @@ func comparePrerelease(a, b string) int {
 	return cmpInt(len(as), len(bs))
 }
 
-// compareWord orders words lexically, except that two with the same letters and a trailing number compare by that
-// number ("rc10" after "rc9").
 func compareWord(a, b string) int {
 	al, bl := strings.TrimRight(a, "0123456789"), strings.TrimRight(b, "0123456789")
 	if al == bl && al != a && bl != b {

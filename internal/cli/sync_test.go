@@ -18,9 +18,7 @@ import (
 	"github.com/meop/gitbin/internal/store"
 )
 
-// fakeMallet stages a mallet script that records its args to a file alongside
-// it, then exits 0 — enough for shim.Create to succeed without a real wedge
-// install.
+// fakeMallet stages a mallet that records its args beside it and exits 0.
 func fakeMallet(t *testing.T) []byte {
 	t.Helper()
 	shimDir, err := store.ShimDir()
@@ -30,10 +28,8 @@ func fakeMallet(t *testing.T) []byte {
 	return faketool.Write(t, filepath.Join(shimDir, exeName("mallet")), `echo "$@" >> "$(dirname "$0")/mallet-args.txt"`)
 }
 
-// serveFakeMallet makes wedge already installed, mallet in it being the fake
-// fakeMallet stands in, so add asks nothing of wedge's release page: on
-// windows the fake is an .exe with its script beside it, which a fetch, by
-// replacing the directory, would lose
+// serveFakeMallet makes wedge already installed with the fake mallet, so add fetches nothing: on windows the fake is an
+// .exe with its script beside it, which a fetch would lose.
 func serveFakeMallet(t *testing.T) {
 	t.Helper()
 	r, err := wedge.Here()
@@ -69,8 +65,6 @@ func names(assets []provider.Asset) []string {
 }
 
 func TestResolvePriorAssets_CleanCarryOver(t *testing.T) {
-	// Both stored assets resolve to a unique, distinct asset in the bumped
-	// release, so the selection carries over with no prompt.
 	newAssets := []provider.Asset{
 		{Name: "foo-2.0-linux.tar.gz", Size: 100},
 		{Name: "bar-2.0-linux.tar.gz", Size: 100},
@@ -87,12 +81,7 @@ func TestResolvePriorAssets_CleanCarryOver(t *testing.T) {
 	}
 }
 
-// TestResolvePriorAssets_BuildNumberBump_CleanCarryOver guards the reported
-// llama.cpp regression: its release assets embed a "b<n>" build number
-// (isVersionToken never recognized "b1234" as version-shaped, since it only
-// strips a leading "v"), so every sync compared it for exact token equality,
-// never matched, and fell back to a full asset reprompt on every run even
-// though nothing the user picked had actually changed.
+// A "b<n>" build-number bump carries the selection over.
 func TestResolvePriorAssets_BuildNumberBump_CleanCarryOver(t *testing.T) {
 	newAssets := []provider.Asset{
 		{Name: "llama-b2345-bin-ubuntu-x64.zip", Size: 100},
@@ -110,10 +99,7 @@ func TestResolvePriorAssets_BuildNumberBump_CleanCarryOver(t *testing.T) {
 }
 
 func TestResolvePriorAssets_AmbiguousSplit_NotClean(t *testing.T) {
-	// The release now ships two variants that the stored name matches equally
-	// (the cuda-version case: one is a byte-identical carryover, the other a
-	// valid bump to the release's own version 12.4), so resolution is
-	// ambiguous and the whole package must fall back to a fresh prompt.
+	// The stored name matches two assets equally (a carryover and a bump to 12.4), so resolution is ambiguous.
 	newAssets := []provider.Asset{
 		{Name: "tool-cuda-12.4.tar.gz", Size: 100},
 		{Name: "tool-cuda-13.3.tar.gz", Size: 100},
@@ -125,8 +111,6 @@ func TestResolvePriorAssets_AmbiguousSplit_NotClean(t *testing.T) {
 }
 
 func TestResolvePriorAssets_Collision_NotClean(t *testing.T) {
-	// Two stored assets collapse onto the same new asset, so the count can't be
-	// preserved — not clean.
 	newAssets := []provider.Asset{
 		{Name: "foo-2.0-linux.tar.gz", Size: 100},
 	}
@@ -137,8 +121,6 @@ func TestResolvePriorAssets_Collision_NotClean(t *testing.T) {
 }
 
 func TestResolvePriorAssets_Missing_NotClean(t *testing.T) {
-	// The stored asset no longer exists in the release; hint-only resolution
-	// reports not-clean rather than guessing a platform asset.
 	newAssets := []provider.Asset{
 		{Name: "other-2.0-linux.tar.gz", Size: 100},
 	}
@@ -148,11 +130,7 @@ func TestResolvePriorAssets_Missing_NotClean(t *testing.T) {
 	}
 }
 
-// TestResolvePriorAssets_VersionMismatch_NotClean guards a packaging
-// inconsistency: the differing token looks like a version bump in shape, but
-// its embedded version isn't actually the release being installed (e.g. an
-// asset that wasn't updated to match its own release tag). That must not be
-// silently accepted as a carryover.
+// A bump-shaped token whose version is not the release's is not a carryover.
 func TestResolvePriorAssets_VersionMismatch_NotClean(t *testing.T) {
 	newAssets := []provider.Asset{
 		{Name: "bun-v2.3.4.6-bun.tar.gz", Size: 100},
@@ -169,10 +147,7 @@ func TestResolvePriorAssets_NoPriorAssets_NotClean(t *testing.T) {
 	}
 }
 
-// TestSyncBinShims_RemovesStaleWhenAllBinsGone guards the sync.go regression
-// where a release dropping every bin a package used to have (newBin empty)
-// left the old shim dangling on disk because shim removal was only reached
-// when newBin was non-empty.
+// A release dropping every bin removes the old shim.
 func TestSyncBinShims_RemovesStaleWhenAllBinsGone(t *testing.T) {
 	withHome(t)
 	fakeMallet(t)
@@ -228,10 +203,7 @@ func TestSyncBinShims_RemovesOldAndCreatesNew(t *testing.T) {
 	}
 }
 
-// TestSyncBinShims_ForceReplacesAForeignFile covers the one thing --force
-// means: a file in the bin dir that gitbin did not stamp stops a shim, the error
-// says how to get past it, and sync --force is a way past it. It used to be
-// that only add honored the flag, so the hint was a dead end on sync.
+// A file gitbin did not stamp stops a shim, the error says how past it, and sync --force is a way past.
 func TestSyncBinShims_ForceReplacesAForeignFile(t *testing.T) {
 	withHome(t)
 	fakeMallet(t)
@@ -266,15 +238,13 @@ func TestSyncBinShims_ForceReplacesAForeignFile(t *testing.T) {
 	}
 }
 
-// TestSyncBinShims_FailedCreateNotRecorded guards against a failed shim.Create
-// still reading back as installed, the same class of bug as add.go's applyShimPlan.
 func TestSyncBinShims_FailedCreateNotRecorded(t *testing.T) {
 	withHome(t)
 	binDir, err := store.BinDir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// No fakeMallet staged, so shim.Create fails for every entry in newBin.
+	// No fakeMallet staged, so shim.Create fails.
 	installed, errs := syncBinShims(&journal{}, t.TempDir(), map[string]string{"gh": "bin/gh"}, map[string]string{"gh": "bin/gh"}, false)
 	if len(errs) == 0 {
 		t.Fatal("expected an error when mallet is not staged")
@@ -287,10 +257,7 @@ func TestSyncBinShims_FailedCreateNotRecorded(t *testing.T) {
 	}
 }
 
-// TestSyncPkgFonts_UninstallsStaleWhenAllFontsGone guards the sync.go
-// regression mirroring the bin one above: a release dropping every font a
-// package used to have (newFont empty) left the old font file installed
-// because uninstall was only reached when newFont was non-empty.
+// A release dropping every font uninstalls the old one.
 func TestSyncPkgFonts_UninstallsStaleWhenAllFontsGone(t *testing.T) {
 	home := withHome(t)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
@@ -331,13 +298,10 @@ func TestSyncPkgFonts_NoOpWhenBothEmpty(t *testing.T) {
 	}
 }
 
-// TestSyncPkgFonts_FailedInstallNotRecorded guards against a failed
-// installFont call still reading back as installed.
 func TestSyncPkgFonts_FailedInstallNotRecorded(t *testing.T) {
 	home := withHome(t)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
 
-	// No source file exists at pkgDir/Missing.ttf, so installFont's copy fails.
 	installed, errs, err := syncPkgFonts(&journal{}, t.TempDir(), "", nil, map[string]string{"missing": "Missing.ttf"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -365,7 +329,6 @@ func TestAllTargets_AFixedPinHoldsBackASyncNotARenew(t *testing.T) {
 	}
 }
 
-// a stored asset name is a template, found in the new release by its version and this host
 func TestResolvePriorAssets_TemplatesNameTheNewReleasesAsset(t *testing.T) {
 	file := func(ver string) string {
 		f, _ := rawTool("tool", ver)
@@ -389,7 +352,7 @@ func TestResolvePriorAssets_TemplatesNameTheNewReleasesAsset(t *testing.T) {
 	if _, clean := resolvePriorAssets(assets, []string{"tool-{version}.zip"}, "2.0.0"); clean {
 		t.Error("a template no asset fits is not clean")
 	}
-	// a name with no placeholders is an older manifest's, found as it always was
+	// a name with no placeholders is found by hint
 	if got, clean := resolvePriorAssets([]provider.Asset{{Name: "foo-2.0-linux.tar.gz"}}, []string{"foo-1.0-linux.tar.gz"}, "2.0"); !clean || got[0].Name != "foo-2.0-linux.tar.gz" {
 		t.Errorf("%v, %v", names(got), clean)
 	}
@@ -411,5 +374,4 @@ func TestExpandBinKeys(t *testing.T) {
 	}
 }
 
-// exeSuffix is what an executable's file name ends in on this system
 func exeSuffix() string { return strings.TrimPrefix(exeName("x"), "x") }

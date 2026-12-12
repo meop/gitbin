@@ -9,14 +9,9 @@ import (
 	"strings"
 )
 
-// ResolvePointer is the one place a release's pointer asset is followed, for any
-// provider, after that provider's lookup. The pointer is the spec's, the name of
-// an asset whose content is a tag; a spec with none follows nothing. rel's own
-// TagName is kept; only its Assets are replaced, with those of the release the
-// file names, a tag of the same project on the same provider, and the release
-// that names is not itself followed. AssetTag records the tag those assets hang
-// off, since that, not TagName, is the tag a download of them names. A release
-// without the pointer asset is returned as it is.
+// ResolvePointer follows the spec's pointer asset, whose content is a tag of the same project. rel keeps its TagName;
+// only its Assets are replaced, and AssetTag records the tag they hang off, which downloads name. The pointed-at
+// release is not itself followed. A release without the pointer asset is returned as it is.
 func ResolvePointer(ctx context.Context, p Provider, source string, rel Release, spec Spec) (Release, error) {
 	pointer := spec.Pointer
 	if pointer == "" || !slices.ContainsFunc(rel.Assets, func(a Asset) bool { return a.Name == pointer }) {

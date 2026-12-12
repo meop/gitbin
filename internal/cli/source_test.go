@@ -19,8 +19,6 @@ import (
 	"github.com/meop/golie/tidy"
 )
 
-// sourcesEnv is a home with a fake GitHub, github.com and an Enterprise host
-// known to the manifest, and the output captured.
 type sourcesEnv struct {
 	gh  *fakegh.Server
 	ghe *fakegh.Server
@@ -94,15 +92,13 @@ func TestChooseSource_SeveralMatchesAreANumberedPickInHostOrder(t *testing.T) {
 		t.Errorf("rows in host order, with versions:\n%s", out)
 	}
 
-	// skipping the pick skips the name
 	ui.SetInput(strings.NewReader("0\n"))
 	if _, err := chooseSource(context.Background(), ci, "org/tool", ""); err == nil {
 		t.Error("0 skips")
 	}
 }
 
-// A bare name that two registry files give different sources is the same numbered
-// pick, and -y takes the first row.
+// A bare name two registry files give different sources is a numbered pick, and -y takes the first row.
 func TestChooseSource_ADuplicateRegistryNameIsANumberedPick(t *testing.T) {
 	e := newSourcesEnv(t)
 	writeRegistryTOML(t, "[pkg.tool]\nsource = \"ghe.example.com/org/tool\"\n")
@@ -131,8 +127,7 @@ func TestChooseSource_ADuplicateRegistryNameIsANumberedPick(t *testing.T) {
 	}
 }
 
-// A host two registry files disagree on is reported, naming the host, the
-// providers and the files, wherever it is used.
+// A host two registry files disagree on is reported, naming the host, providers and files, wherever used.
 func TestChooseSource_AConflictedRegistryHostIsReported(t *testing.T) {
 	e := newSourcesEnv(t)
 	writeRegistryTOML(t, "[pkg.foo]\nsource = \"git.example.org/team/foo\"\n[host.\"git.example.org\"]\nprovider = \"gitlab\"\n")
@@ -265,7 +260,6 @@ func TestChooseSource_AProbedHostIsRecordedOnlyOnceInstalledFrom(t *testing.T) {
 	if len(ci.manifest.Hosts) != 1 {
 		t.Errorf("a probe alone is not kept: %v", ci.manifest.Hosts)
 	}
-	// what add does once the install is whole
 	ci.manifest.Sources[p.name] = p.source
 	ci.hosts.Remember(ci.manifest, hostOf(p.source))
 	if got := ci.manifest.Hosts["ghe2.example.com"].Provider; got != provider.GitHub {
@@ -363,9 +357,7 @@ func TestTidy_DropsHostsNoSourceIsOn(t *testing.T) {
 	}
 }
 
-// TestTidy_DropsHostsTheRegistryNowStates: a host in use still loses its manifest
-// entry once the registry states it, and a host the registry's files disagree
-// on keeps it.
+// A host in use loses its manifest entry once the registry states it; a conflicted host keeps it.
 func TestTidy_DropsHostsTheRegistryNowStates(t *testing.T) {
 	newSourcesEnv(t)
 	setYes(true)

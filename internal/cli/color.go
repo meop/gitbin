@@ -17,7 +17,7 @@ var defaultColorNames = map[string]color.Attribute{
 	"white":   color.FgWhite,
 }
 
-// colorfn returns a sprint function for the named role, or nil if disabled/unknown.
+// colorfn returns nil for a disabled or unknown role.
 func colorfn(cfg *config.Settings, role string) func(string) string {
 	if cfg == nil || cfg.NoColor {
 		return nil

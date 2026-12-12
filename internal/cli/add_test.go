@@ -11,8 +11,7 @@ import (
 	"github.com/meop/golie/ui"
 )
 
-// TestApplyShimPlan_FailedShimNotRecorded guards against a failed shim.Create
-// (e.g. a stale non-gitbin binary occupying the target) still reading back as installed.
+// A failed shim.Create must not read back as installed.
 func TestApplyShimPlan_FailedShimNotRecorded(t *testing.T) {
 	var buf bytes.Buffer
 	ui.SetOutput(&buf)

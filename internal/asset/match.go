@@ -28,8 +28,7 @@ var osNames = map[string][]string{
 	"windows":  {"windows", "win"},
 }
 
-// mobileOS are systems whose builds also name the desktop system they derive from
-// (x86_64-linux-android, aarch64-apple-ios-darwin): such a build runs only on its own.
+// mobileOS builds also name the desktop system they derive from (x86_64-linux-android), but run only on their own.
 var mobileOS = []string{"android", "ios", "tvos", "visionos", "watchos"}
 
 var archNames = map[string][]string{
@@ -43,17 +42,11 @@ var toolPrefs = map[string][]string{
 	"windows": {"msvc", "gnu"},
 }
 
-// toolSpellings lists every name a toolPrefs entry goes by in asset names.
-// "gnullvm" is the GNU family built with LLVM's MinGW rather than GCC's, and
-// the only GNU-family target for Windows ARM64 (aarch64-pc-windows-gnullvm;
-// Rust has no aarch64-pc-windows-gnu), so it ranks as "gnu" instead of
-// counting as an unknown word.
+// "gnullvm" is the only GNU-family target for Windows ARM64, so it ranks as "gnu".
 var toolSpellings = map[string][]string{
 	"gnu": {"gnu", "gnullvm"},
 }
 
-// toolMentioned reports whether lower names the toolchain pref under any of
-// its spellings, as a delimited segment.
 func toolMentioned(lower, pref string) bool {
 	spellings, ok := toolSpellings[pref]
 	if !ok {
@@ -67,9 +60,7 @@ func toolMentioned(lower, pref string) bool {
 	return false
 }
 
-// extValues is every archive/compression suffix gitbin recognizes, in
-// unix-preference order: tar formats first (native there), 7z/zip last
-// (native on Windows instead — see extPrefs).
+// Unix preference order; extPrefs reverses it for Windows.
 var extValues = []string{
 	"tar.gz", "tgz", "gz",
 	"tar.xz", "txz", "xz",
@@ -80,11 +71,6 @@ var extValues = []string{
 	"zip",
 }
 
-// extPrefs is the per-OS tie-break order secondaryScore weighs archive/
-// compression suffixes by. unix keeps extValues as authored (tar formats
-// first, since that's what unix decodes natively); windows is simply that
-// same order reversed (zip/7z first, since those are native there) rather
-// than a second hand-maintained list.
 var extPrefs = map[string][]string{
 	"darwin":  extValues,
 	"linux":   extValues,
@@ -99,20 +85,11 @@ func reverseStrings(s []string) []string {
 	return out
 }
 
-// isAlpha is the only character class hasDelimitedSubstring treats as
-// "continuing a word".
 func isAlpha(b byte) bool {
 	return b >= 'a' && b <= 'z'
 }
 
-// hasDelimitedSubstring reports whether sub appears in s (both assumed
-// lowercase) as a delimited segment rather than a bare substring — e.g. "win"
-// matches "-win-" and "win32" but not "darwin". Used only by secondaryScore's
-// toolPrefs/extPrefs tie-break; pkgName/OS/arch matching instead goes through
-// the exact-token machinery below (see scoreAsset), since a boundary that
-// merely isn't a letter (a digit counts too) is too permissive there — it let
-// "amd64codex" register a pkgName match for "codex" with no real delimiter
-// between them at all.
+// Only for secondaryScore's tie-break: a digit boundary is too loose for pkgName/OS/arch matching ("amd64codex" is not "codex").
 func hasDelimitedSubstring(s, sub string) bool {
 	if sub == "" {
 		return false
@@ -152,15 +129,13 @@ func secondaryScore(name string) int {
 				mentioned = true
 			}
 		}
-		// a name with no toolchain is the release's default build, and a named one beside it is a variant, so it ranks above every named toolchain
+		// a name with no toolchain is the release's default build, so it ranks above every named toolchain
 		if !mentioned {
 			total += n + 1
 		}
 	}
 	if prefs, ok := extPrefs[goos]; ok {
-		// Longest match wins, not a sum — "tar.gz" also ends in "gz", so
-		// summing every matching suffix would double count it against the
-		// bare entry.
+		// Longest match, not a sum: "tar.gz" also ends in "gz".
 		n := len(prefs)
 		bestLen := -1
 		bestWeight := 0
@@ -185,10 +160,6 @@ func stripAssetExt(name string) string {
 	return lower
 }
 
-// trimDigits trims leading and trailing digit runs from s, leaving any
-// digits in the middle alone — "win32" → "win", but "x86_64" is untouched by
-// a leading trim (starts with a letter) and only loses its trailing "64" to
-// a trailing trim, landing on "x86_" either way, not a real word.
 func trimDigits(s string) string {
 	start := 0
 	for start < len(s) && s[start] >= '0' && s[start] <= '9' {
@@ -201,20 +172,10 @@ func trimDigits(s string) string {
 	return s[start:end]
 }
 
-// tokenEquals reports whether t equals target exactly, either as given or
-// with leading/trailing digits trimmed (see trimDigits) — the same digit-trim
-// rule applied uniformly everywhere a token is compared against a known name:
-// "win32" sanitizes to "win" and matches the "win" OS alias; "codex123"
-// sanitizes to "codex" and matches pkgName "codex". Not a boundary/substring
-// check — an exact match against the token as a whole, once digit noise at
-// its edges is set aside.
 func tokenEquals(t, target string) bool {
 	return target != "" && (t == target || trimDigits(t) == target)
 }
 
-// pkgTokenMatches reports whether t is pkgName as a whole word (see
-// tokenEquals) — pkgTokens is Tokenize(pkgName), split the same way any
-// other multi-word name would be.
 func pkgTokenMatches(t string, pkgTokens []string) bool {
 	for _, p := range pkgTokens {
 		if tokenEquals(t, p) {
@@ -224,12 +185,7 @@ func pkgTokenMatches(t string, pkgTokens []string) bool {
 	return false
 }
 
-// matchAlias reports whether t (see tokenEquals) is a known alias in names,
-// and if so which key it belongs to and how many points it's worth in that
-// key's alias list — earlier entries are worth more, since they're the
-// canonical spelling ("amd64" outweighs "x86_64" outweighs "x64"). Alias
-// lists never overlap across keys, so which key is found first when names is
-// ranged over doesn't matter.
+// Earlier aliases weigh more, being the canonical spelling. Alias lists never overlap across keys.
 func matchAlias(t string, names map[string][]string) (key string, weight int, ok bool) {
 	for k, aliases := range names {
 		for i, alias := range aliases {
@@ -241,8 +197,6 @@ func matchAlias(t string, names map[string][]string) (key string, weight int, ok
 	return "", 0, false
 }
 
-// isKnownAliasToken reports whether t is exactly a known OS, arch, or
-// toolchain alias (osNames/archNames/toolPrefs), checked via matchAlias.
 func isKnownAliasToken(t string) bool {
 	if _, _, ok := matchAlias(t, osNames); ok {
 		return true
@@ -259,14 +213,8 @@ func isKnownAliasToken(t string) bool {
 	return false
 }
 
-// isStrictVersionToken reports whether t, in its entirety, looks like a bare
-// version/build token — optional leading "v"/"V", then nothing but digits
-// and "." for the rest. Stricter than vers.IsVersionToken (which only checks the
-// first character — fine for a token Tokenize has already cleanly bounded on
-// "-"/space, but not safe here: looseTokenize's greedy search tries much
-// longer candidate spans, and a loose check would let "1.0-darwin-amd64"
-// pass as one giant "version", silently swallowing the OS/arch tokens after
-// it.
+// Stricter than vers.IsVersionToken: looseTokenize tries long spans, and a loose check would let
+// "1.0-darwin-amd64" pass as one version.
 func isStrictVersionToken(t string) bool {
 	s := t
 	if strings.HasPrefix(s, "v") || strings.HasPrefix(s, "V") {
@@ -283,14 +231,10 @@ func isStrictVersionToken(t string) bool {
 	return true
 }
 
-// isTokenDelim reports whether b is one of the four characters looseTokenize
-// treats as a field separator: space, "-", "_", ".".
 func isTokenDelim(b byte) bool {
 	return b == ' ' || b == '-' || b == '_' || b == '.'
 }
 
-// tokenBoundaries returns every candidate token-end position in name — each
-// delimiter's index, in ascending order, plus len(name) itself.
 func tokenBoundaries(name string) []int {
 	bounds := make([]int, 0, 8)
 	for i := 0; i < len(name); i++ {
@@ -301,21 +245,8 @@ func tokenBoundaries(name string) []int {
 	return append(bounds, len(name))
 }
 
-// looseTokenize segments name by trying every one of the four delimiters
-// (space, "-", "_", ".") together, not one fixed split — at each position it
-// prefers the LONGEST span bounded by any of them that resolves to a known
-// token (pkgName, a version, or a platform/toolchain alias), only shrinking
-// to a smaller span when nothing longer matches, and finally falling back to
-// a single plain (possibly "extra") token when nothing matches at all. This
-// is what lets a compound alias survive intact regardless of which delimiter
-// happens to border it, in either direction: "bottom_x86_64-pc-windows-msvc"
-// (bottom's real release asset shape) recognizes "bottom" then "x86_64"
-// whole even though they're joined by "_" while the rest of the name uses
-// "-"; "claude-win32_x64.zip" (claude-code's real shape) recognizes "win32"
-// and "x64" whole despite sitting between two different delimiters — "-" on
-// one side, "_" on the other — that no single fixed split could isolate
-// together; "x86_64-codex" and "x86_64_codex" both recognize "x86_64" whole
-// regardless of which delimiter borders it, for the same reason.
+// looseTokenize prefers, at each position, the longest span bounded by any delimiter that is a known token, so a
+// compound alias survives whichever delimiters border it ("bottom_x86_64-pc-windows-msvc", "claude-win32_x64.zip").
 func looseTokenize(name, pkgName string) []string {
 	spans := looseSpans(name, pkgName)
 	out := make([]string, len(spans))
@@ -325,7 +256,6 @@ func looseTokenize(name, pkgName string) []string {
 	return out
 }
 
-// looseSpans is looseTokenize's tokens as the [start, end) ranges of name they are.
 func looseSpans(name, pkgName string) [][2]int {
 	pkgTokens := Tokenize(pkgName)
 	bounds := tokenBoundaries(name)
@@ -361,8 +291,6 @@ func looseSpans(name, pkgName string) [][2]int {
 	return out
 }
 
-// nonHostSum sums every score in scores except hostKey's own — used to rank
-// the "long list" by how many non-host platforms an asset claims.
 func nonHostSum(scores map[string]int, hostKey string) int {
 	sum := 0
 	for key, s := range scores {
@@ -378,28 +306,17 @@ type scoreResult struct {
 	nameMatch  bool
 	osMatch    bool
 	archMatch  bool
-	osWeight   int // tie-break only: canonical-spelling preference
-	archWeight int // tie-break only: canonical-spelling preference
-	osWrong    int // tie-break only: how many non-host OSes this claims
-	archWrong  int // tie-break only: how many non-host arches this claims
-	extra      int // tie-break only: leftover unhelpful-word count
+	osWeight   int // tie-break only
+	archWeight int // tie-break only
+	osWrong    int // tie-break only
+	archWrong  int // tie-break only
+	extra      int // tie-break only
 }
 
-// scoreAsset classifies every token of name (see looseTokenize — one shared
-// decomposition, not a separate pass per match type) as pkgName, a version,
-// a known OS/arch alias, a recognized toolchain hint (gnu/musl/msvc — not
-// scored here, secondaryScore weighs those), or leftover/"extra". This one
-// shared per-token classification is what drives both the positive matches
-// (nameMatch/osMatch/archMatch — booleans, each worth exactly one point) and
-// the tie-break signals (osWeight/archWeight/extra) — no separate mechanism
-// or double-counting risk between them.
 func scoreAsset(name, pkgName string) scoreResult {
 	return scoreAssetForHost(name, pkgName, runtime.GOOS, runtime.GOARCH)
 }
 
-// scoreAssetForHost is scoreAsset with goos/goarch as explicit parameters —
-// split out so the "unlisted host" elimination rule (see below) is testable
-// against a platform other than the one actually running the test.
 func scoreAssetForHost(name, pkgName, goos, goarch string) scoreResult {
 	lower := strings.ToLower(stripAssetExt(name))
 	pkg := strings.ToLower(pkgName)
@@ -425,7 +342,6 @@ func scoreAssetForHost(name, pkgName, goos, goarch string) scoreResult {
 					archKeys[key] = w
 				}
 			} else if _, _, ok := matchAlias(t, toolPrefs); ok {
-				// recognized toolchain hint, not a platform id and not extra
 			} else {
 				extra[t] = true
 			}
@@ -436,9 +352,7 @@ func scoreAssetForHost(name, pkgName, goos, goarch string) scoreResult {
 	r.archWeight = archKeys[goarch]
 	r.extra = len(extra)
 
-	// Elimination: an unlisted GOOS/GOARCH (no entry in osNames/archNames)
-	// matches by default when nothing else claims a specific platform —
-	// nothing contradicts it.
+	// An unlisted GOOS/GOARCH matches when nothing claims a specific platform.
 	if _, listed := osNames[goos]; listed {
 		r.osMatch = osKeys[goos] > 0
 	} else {
@@ -470,9 +384,7 @@ func scoreAssetForHost(name, pkgName, goos, goarch string) scoreResult {
 	return r
 }
 
-// hasRecognizedExt reports whether lower ends in a known archive/compression
-// suffix or ".exe". Checksum sidecars don't, which is what keeps them from
-// tying scoreAsset's score with their target.
+// Checksum sidecars have no recognized extension, which keeps them from tying with their target.
 func hasRecognizedExt(lower string) bool {
 	for _, ext := range extValues {
 		if strings.HasSuffix(lower, "."+ext) {
@@ -482,7 +394,7 @@ func hasRecognizedExt(lower string) bool {
 	return strings.HasSuffix(lower, ".exe")
 }
 
-// hasUnknownExt reports a real trailing extension hasRecognizedExt doesn't allow (a digit-led segment is a version fragment, not one).
+// a digit-led segment is a version fragment, not an extension
 func hasUnknownExt(lower string) bool {
 	i := strings.LastIndexByte(lower, '.')
 	if i < 0 || i == len(lower)-1 {
@@ -508,23 +420,14 @@ func SelectAssetAuto(assets []provider.Asset, cfg *config.Settings, hint, pkgNam
 	candidates := assets
 
 	if hint != "" {
-		// No specific release version is being targeted here (hint is a
-		// caller-supplied name, not a prior asset from a known release), so
-		// only an exact token match can succeed — never a version bump.
+		// With no target version, only an exact token match can succeed, never a version bump.
 		if chosen, ok := matchByHint(candidates, hint, ""); ok {
 			return AssetCandidates{Chosen: chosen, All: candidates}, nil
 		}
 	}
 
-	// candidateScore separates "does this look like the right asset" (active:
-	// name/os/arch/ext, each contributing exactly 0 or 1 — flat on purpose, so
-	// no dimension can outweigh another) from "which of the tied candidates is
-	// the better one" (other, aliasWeight, wrongCount — order/normalize within
-	// a tie, never decide which tie an asset is in). Weighting os/arch match
-	// strength directly into active (as scoreAsset's own score does) would let
-	// a same-repo sibling with a better-spelled arch alias (e.g. "amd64" over
-	// "x86_64") outscore the real binary outright — worse than just tying it,
-	// since the real binary would then be excluded from the list entirely.
+	// active is flat (each dimension 0 or 1) so no dimension outweighs another: weighting alias strength into it would let a
+	// sibling with a better-spelled arch alias outscore and exclude the real binary. The rest only orders within a tie.
 	type candidateScore struct {
 		asset       provider.Asset
 		active      int
@@ -560,7 +463,7 @@ func SelectAssetAuto(assets []provider.Asset, cfg *config.Settings, hint, pkgNam
 		})
 	}
 
-	// Nothing scored and nothing even claimed a (wrong) platform: report "found nothing" instead of dumping the whole release on the user.
+	// Nothing scored and nothing claimed a platform: report nothing rather than the whole release.
 	informative := false
 	for _, c := range all {
 		if c.active > 0 || c.wrongCount > 0 {
@@ -581,12 +484,8 @@ func SelectAssetAuto(assets []provider.Asset, cfg *config.Settings, hint, pkgNam
 		}
 	}
 
-	// Only the assets tied for the best active score are real contenders — a
-	// checksum sidecar or source tarball losing to a confident winner isn't a
-	// legitimate alternative choice (unlike a same-repo sibling tool, or a
-	// wrong-platform build, both of which land in the long list below), so it
-	// drops out entirely rather than cluttering "show more" with packaging
-	// noise.
+	// Only assets tied for the best active score are contenders; checksum sidecars and source tarballs below them are dropped
+	// rather than shown under "show more".
 	maxActive := 0
 	for _, c := range compatible {
 		if c.active > maxActive {
@@ -601,10 +500,6 @@ func SelectAssetAuto(assets []provider.Asset, cfg *config.Settings, hint, pkgNam
 		}
 	}
 
-	// Within the tie, order by how clean the mention is (fewer unhelpful
-	// words first), then alias-spelling quality (aliasWeight — "amd64" over
-	// "x86_64" over "x64" for the same real arch), then the existing
-	// tool/extension preference, then name.
 	slices.SortStableFunc(short, func(a, b candidateScore) int {
 		if d := a.other - b.other; d != 0 {
 			return d
@@ -635,10 +530,6 @@ func SelectAssetAuto(assets []provider.Asset, cfg *config.Settings, hint, pkgNam
 		return AssetCandidates{Chosen: short[0].asset, All: candidates}, nil
 	}
 
-	// The long list orders by the same active-score buckets first (so a
-	// close-but-not-quite compatible asset outranks one hidden purely for
-	// claiming the wrong platform), then by how many wrong-platform hits it
-	// racked up, then the same clean-mention/tool/name tie-breaks as short.
 	slices.SortStableFunc(hidden, func(a, b candidateScore) int {
 		if d := b.active - a.active; d != 0 {
 			return d
@@ -674,23 +565,19 @@ func PromptFromCandidates(ac AssetCandidates, label string) (provider.Asset, err
 	if ac.Chosen.Name != "" {
 		return ac.Chosen, nil
 	}
-	// One fitting asset and nothing else to show is no choice, as one bin is
-	// not: it is taken without a menu. Without a terminal it is taken even
-	// with others hidden, since nobody can ask for them.
+	// Without a terminal the one fitting asset is taken even with others hidden, since nobody can ask for them.
 	if len(ac.Compatible) == 1 && (len(ac.Hidden) == 0 || Unattended()) {
 		return ac.Compatible[0], nil
 	}
 	if Unattended() {
 		return provider.Asset{}, noChoice(label, "several assets fit", assetNames(ac.Compatible, ac.Hidden))
 	}
-	// The Prompt bracket spans the whole interaction, including any show-more
-	// expansion, so the inner helpers render + read without their own Break.
+	// The Prompt bracket spans any show-more expansion, so the inner helpers have no Break of their own.
 	return ui.Prompt(func() (provider.Asset, error) {
 		return promptWithShowMore(ac.Compatible, ac.Hidden, label)
 	})
 }
 
-// assetNames are the names of the compatible assets, or of the rest when none is
 func assetNames(compatible, hidden []provider.Asset) []string {
 	list := compatible
 	if len(list) == 0 {
@@ -703,7 +590,6 @@ func assetNames(compatible, hidden []provider.Asset) []string {
 	return names
 }
 
-// assetItems formats release assets as menu item bodies for ui.Menu.
 func assetItems(assets []provider.Asset) []string {
 	items := make([]string, len(assets))
 	for i, a := range assets {
@@ -745,15 +631,12 @@ func PromptSelect(msg string, assets []provider.Asset, label string) (provider.A
 	return assets[idx-1], nil
 }
 
-// PromptAssetsMulti returns the auto-chosen asset (if unambiguous) or lets the
-// user pick one or more from the candidate list.
+// PromptAssetsMulti returns the unambiguous asset, or lets the user pick one or more.
 func PromptAssetsMulti(ac AssetCandidates, label string) ([]provider.Asset, error) {
 	if ac.Chosen.Name != "" {
 		return []provider.Asset{ac.Chosen}, nil
 	}
-	// One fitting asset and nothing else to show is no choice, as one bin is
-	// not: it is taken without a menu. Without a terminal it is taken even
-	// with others hidden, since nobody can ask for them.
+	// Without a terminal the one fitting asset is taken even with others hidden, since nobody can ask for them.
 	if len(ac.Compatible) == 1 && (len(ac.Hidden) == 0 || Unattended()) {
 		return ac.Compatible, nil
 	}
@@ -781,7 +664,6 @@ func promptMultiWithShowMore(compatible, hidden []provider.Asset, label string) 
 	if err != nil {
 		return nil, err
 	}
-	// If show-more was selected, re-prompt with the full list.
 	for _, idx := range indices {
 		if showMoreIdx > 0 && idx == showMoreIdx {
 			return promptMultiAll(append(compatible, hidden...), label)
@@ -812,12 +694,8 @@ func promptMultiAll(all []provider.Asset, label string) ([]provider.Asset, error
 	return selected, nil
 }
 
-// ResolveByHint reports the asset that uniquely matches hint (a previously
-// selected asset name) in a release normalized to newVersion. Unlike
-// SelectAssetAuto it never falls back to platform scoring: a hit means the
-// same asset was found in the new release, so callers re-resolving a prior
-// selection can distinguish "carried over unchanged" from "had to guess".
-// Returns ok=false when the hint matches zero or multiple assets.
+// ResolveByHint reports the asset uniquely matching hint (a previously selected asset name) in a release normalized to
+// newVersion. It never falls back to platform scoring, so a hit means the same asset carried over.
 func ResolveByHint(assets []provider.Asset, hint, newVersion string) (provider.Asset, bool) {
 	return matchByHint(assets, hint, newVersion)
 }
@@ -842,11 +720,7 @@ func matchByHint(candidates []provider.Asset, hint, newVersion string) (provider
 	return provider.Asset{}, false
 }
 
-// tokensMatch reports whether a and b are the same tokens, order-independent,
-// allowing at most one differing pair when that pair is the release's version
-// bump (isVersionBump) — e.g. llama.cpp's "b1234" vs "b1245", or a bare
-// "0.1.0" vs "0.2.0". Every other token, including the count, must match
-// exactly.
+// tokensMatch allows, order-independently, at most one differing token pair, and only when it is the version bump.
 func tokensMatch(a, b []string, newVersion string) bool {
 	if len(a) != len(b) {
 		return false
@@ -862,8 +736,6 @@ func tokensMatch(a, b []string, newVersion string) bool {
 	}
 }
 
-// multisetDiff cancels out tokens common to both a and b (matched by count,
-// not position) and returns what's left of each.
 func multisetDiff(a, b []string) (leftoverA, leftoverB []string) {
 	counts := make(map[string]int, len(a))
 	for _, t := range a {
@@ -884,13 +756,7 @@ func multisetDiff(a, b []string) (leftoverA, leftoverB []string) {
 	return leftoverA, leftoverB
 }
 
-// isVersionBump reports whether oldTok and newTok are the same version/build
-// marker (equal leading and trailing junk per vers.SplitJunk — e.g. both
-// "b" or both "v"/".zip") with a different embedded version — and that new
-// embedded version is actually newVersion, the release being resolved. A
-// differing number that *isn't* the release's own version is a packaging
-// inconsistency (the asset wasn't bumped to match its release), not a bump
-// gitbin should paper over by guessing.
+// A differing number that is not newVersion is a packaging inconsistency, not a bump to guess past.
 func isVersionBump(oldTok, newTok, newVersion string) bool {
 	oldJunkA, oldVer, oldJunkB, ok := vers.SplitJunk(oldTok)
 	if !ok {

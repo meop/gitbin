@@ -22,7 +22,6 @@ func newInfoCmd() *cobra.Command {
 	}
 }
 
-// infoJob is one arg that resolved locally and needs a network fetch.
 type infoJob struct {
 	idx    int
 	ver    string
@@ -30,16 +29,12 @@ type infoJob struct {
 	pick   pickedSource
 }
 
-// infoFetch is the network-phase result for one job: the release it asked for,
-// the latest when no version was named.
 type infoFetch struct {
 	rel provider.Release
-	// tag is the registry's tag template for the package, "" for the default
+	// tag is the registry's tag template, "" for the default
 	tag string
 }
 
-// infoOutcome accumulates everything needed to print one arg's block, whether
-// it failed locally, failed to fetch, or succeeded.
 type infoOutcome struct {
 	arg      string
 	pkgName  string
@@ -58,9 +53,7 @@ func runInfo(cmd *cobra.Command, args []string) error {
 	cfg := ci.cfg
 	client := ci.client
 
-	// Phase 1: local resolution only (no network) — errors here are recorded,
-	// not printed yet, so per-arg output still lands in original argument order
-	// once the parallel fetch phase (below) finishes out of order.
+	// Phase 1 records errors rather than printing them, so output keeps argument order after the parallel fetch.
 	outcomes := make([]infoOutcome, len(args))
 	var jobs []infoJob
 	for i, arg := range args {
@@ -76,8 +69,6 @@ func runInfo(cmd *cobra.Command, args []string) error {
 		jobs = append(jobs, infoJob{idx: i, ver: ver, source: pick.source, pick: pick})
 	}
 
-	// Phase 2: fetch every resolved arg's release info through one bounded
-	// pool, instead of one network round trip per argument in sequence.
 	tasks := make([]parallel.Task[infoFetch], len(jobs))
 	for i, job := range jobs {
 		tasks[i] = parallel.Task[infoFetch]{
@@ -97,7 +88,6 @@ func runInfo(cmd *cobra.Command, args []string) error {
 		outcomes[idx].fetchErr = res.Err
 	}
 
-	// Phase 3: print everything in original argument order.
 	var hadErrors bool
 	for _, o := range outcomes {
 		ui.Break()

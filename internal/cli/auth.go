@@ -56,7 +56,6 @@ func newAuthCmd() *cobra.Command {
 	return cmd
 }
 
-// authInput is where `auth login --with-token` reads from; a var for tests
 var authInput io.Reader = os.Stdin
 
 func authHost(args []string) (string, error) {
@@ -127,9 +126,7 @@ func runAuthLogin(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// authHosts are the hosts with a token: those with a file, and github.com,
-// gitlab.com and the GitHub Enterprise host GH_HOST names when an environment
-// variable has one for it.
+// authHosts are the hosts with a token file, and those an environment variable gives a token.
 func (ci *cmdInit) authHosts() ([]string, error) {
 	hosts, err := token.Hosts()
 	if err != nil {
@@ -147,7 +144,6 @@ func (ci *cmdInit) authHosts() ([]string, error) {
 	return hosts, nil
 }
 
-// providerOf is the provider a host is known to speak, "" when it is not known
 func (ci *cmdInit) providerOf(host string) string {
 	p, _ := ci.hosts.Known(host)
 	return p

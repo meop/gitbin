@@ -9,8 +9,7 @@ import (
 	"github.com/meop/golie/layout"
 )
 
-// Dirs abstracts the ~/.gitbin directory layout so commands can be tested with a
-// fake filesystem. LocalDirs is the production implementation.
+// Dirs is the ~/.gitbin layout, an interface so commands can be tested with a fake filesystem.
 type Dirs interface {
 	BinDir() (string, error)
 	ShimDir() (string, error)
@@ -49,20 +48,15 @@ func (*LocalDirs) RegistryDir(source string) (string, error) {
 }
 func (*LocalDirs) RegistryBaseDir() (string, error) { return RegistryBaseDir() }
 
-// UserHomeDir returns the user's real home in production and an explicitly
-// isolated home in tests. Test binaries refuse to fall back to the real home:
-// a missed test setup must fail before it can modify ~/.gitbin or user fonts.
-// The guard itself is golie's.
+// UserHomeDir is the user's real home, or an isolated home in tests. A test binary refuses to fall back to the real
+// home, so a missed setup fails before it can modify ~/.gitbin or user fonts.
 func UserHomeDir() (string, error) { return home.Dir(testHomeEnv) }
 
-// UsingTestHome reports whether filesystem access is redirected to a test
-// home. Callers with OS-specific paths, such as LOCALAPPDATA, use this to keep
-// every derived path under the same isolated root.
+// UsingTestHome reports whether filesystem access is redirected to a test home, so OS-specific paths such as
+// LOCALAPPDATA can stay under it.
 func UsingTestHome() bool { return home.UsingTest(testHomeEnv) }
 
-// Layout is ~/.gitbin as golie lays a state directory out: bin, vendor,
-// extract and download, with the manifest and the lock beside them. Only
-// registry/ below is gitbin's own.
+// Layout is ~/.gitbin as golie lays a state directory out. Only registry/ below is gitbin's own.
 func Layout() (layout.Layout, error) {
 	home, err := UserHomeDir()
 	if err != nil {
@@ -104,14 +98,13 @@ func ConfigPath() (string, error) {
 	return l.ConfigPath(), err
 }
 
-// HTTPCacheDir holds the GitHub API answers gitbin keeps for its cache_ttl.
+// HTTPCacheDir holds the API answers gitbin keeps for its cache_ttl.
 func HTTPCacheDir() (string, error) {
 	l, err := Layout()
 	return l.CacheDir(), err
 }
 
-// BinDir holds gitbin itself and the shims it stamps for packages — everything
-// meant to be on the user's PATH.
+// BinDir holds gitbin itself and its shims: everything meant to be on PATH.
 func BinDir() (string, error) {
 	l, err := Layout()
 	if err != nil {
@@ -120,10 +113,8 @@ func BinDir() (string, error) {
 	return l.BinDir()
 }
 
-// VendorDir holds the tools gitbin needs to work, not the ones it installs for
-// you. Nothing here belongs on PATH: it is invoked by absolute path, so a
-// vendored copy can be older, newer, or differently authenticated than the
-// same tool elsewhere on the system without either one disturbing the other.
+// VendorDir holds the tools gitbin needs to work. Nothing here is on PATH: it is run by absolute path, so a vendored
+// copy and one elsewhere on the system cannot disturb each other.
 func VendorDir() (string, error) {
 	l, err := Layout()
 	if err != nil {
@@ -132,9 +123,7 @@ func VendorDir() (string, error) {
 	return l.VendorDir()
 }
 
-// ShimDir holds wedge's own mallet stamper (and whatever else its release
-// ships) under vendor: a tool gitbin needs to work rather than one it installs
-// for you.
+// ShimDir holds wedge's mallet stamper under vendor.
 func ShimDir() (string, error) {
 	l, err := Layout()
 	if err != nil {
@@ -154,8 +143,7 @@ func ExtractDir(key string) (string, error) {
 	return l.ExtractPath(key), err
 }
 
-// VersionFile is key's pointer file naming its installed version, which shims
-// are stamped through.
+// VersionFile is key's pointer file naming its installed version, which shims are stamped through.
 func VersionFile(key string) (string, error) {
 	l, err := Layout()
 	return l.VersionFilePath(key), err
@@ -178,18 +166,15 @@ func ReleaseBaseDir() (string, error) {
 	return l.DownloadsDir(), err
 }
 
-// RegistryBaseDir holds the registry files, pulled and hand-placed, under
-// registry/<source>/.
+// RegistryBaseDir holds the registry files under registry/<source>/.
 func RegistryBaseDir() (string, error) {
 	return gitbinSubDir(false, "registry")
 }
 
-// SourceToRelPath converts a source (e.g. "github.com/owner/repo") to a
-// relative filesystem path using the OS path separator.
+// SourceToRelPath converts a source ("github.com/owner/repo") to a relative path with the OS separator.
 func SourceToRelPath(source string) string { return layout.SourceToRelPath(source) }
 
-// RegistryDir is where the registry files pulled from source are kept. It is
-// created.
+// RegistryDir is where source's registry files are kept. It is created.
 func RegistryDir(source string) (string, error) {
 	base, err := RegistryBaseDir()
 	if err != nil {

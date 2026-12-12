@@ -19,8 +19,7 @@ func withHome(t *testing.T) string {
 	t.Setenv("HOME", tmp)
 	t.Setenv("USERPROFILE", tmp)
 	t.Setenv("LOCALAPPDATA", filepath.Join(tmp, "AppData", "Local"))
-	// userFontDir prefers XDG_DATA_HOME over HOME, so a home-only override leaves
-	// font paths pointing at the real user's directories
+	// userFontDir prefers XDG_DATA_HOME, so a home-only override would reach the real user's fonts
 	t.Setenv("XDG_DATA_HOME", filepath.Join(tmp, ".local", "share"))
 	return tmp
 }
@@ -32,8 +31,7 @@ func makeBinDir(t *testing.T, files ...string) string {
 		t.Fatal(err)
 	}
 	for _, name := range files {
-		// a fixture bin has to look like a shim gitbin stamped, or tidy will rightly
-		// leave it alone as somebody else's binary
+		// tidy leaves alone a bin that does not look like a shim gitbin stamped
 		writeFakeShim(t, filepath.Join(binDir, name))
 	}
 	return binDir
@@ -169,9 +167,7 @@ func TestCleanBrokenInstalls_PartialShim_TrimsOne(t *testing.T) {
 	}
 }
 
-// TestCleanBrokenInstalls_DryRun_PrintsMessage locks in the fix for a dry run
-// that showed a preview table and then went silent, with no way to tell that
-// apart from a hang. Every tidy dry-run bail now prints ui.PreviewMsg.
+// A tidy dry run that bails prints ui.PreviewMsg, so it cannot pass for a hang.
 func TestCleanBrokenInstalls_DryRun_PrintsMessage(t *testing.T) {
 	withHome(t)
 	setDryRun(true)
@@ -289,7 +285,6 @@ func TestCleanOrphanedBinShims_KeepsSelfManaged(t *testing.T) {
 
 	cleanOrphanedBinShims(manifest)
 
-	// gh is a package now, not machinery, so bin/ exempts only gitbin itself
 	for _, name := range []string{exeName("gitbin")} {
 		if _, err := os.Lstat(filepath.Join(binDir, name)); err != nil {
 			t.Errorf("%s was removed but should have been kept", name)
@@ -300,13 +295,8 @@ func TestCleanOrphanedBinShims_KeepsSelfManaged(t *testing.T) {
 	}
 }
 
-// TestCleanOrphanedBinShims_ReportsActualRemovedCount is the regression test
-// for a real gap: the closing "removed N orphaned bin(s)" line always reported
-// the attempted count, even when some individual os.Remove calls failed and
-// were silently discarded — the tally was optimistic, not actual. Here
-// "orphan-stuck" is a non-empty directory, so os.Remove on it fails with
-// ENOTEMPTY; this simulates a removal failure without relying on filesystem
-// permissions, which behave inconsistently when tests run as root.
+// The removed count is what was removed, not attempted. A non-empty directory fails os.Remove without relying on
+// permissions, which differ under root.
 func TestCleanOrphanedBinShims_ReportsActualRemovedCount(t *testing.T) {
 	withHome(t)
 	setYes(true)

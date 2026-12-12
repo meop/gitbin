@@ -19,21 +19,16 @@ import (
 	"github.com/meop/gitbin/internal/store"
 )
 
-// RegistryEntry is one registry entry: where a package lives, a one-sentence
-// description of it for find and info to show, any other names it goes by, and
-// how its releases are tagged. The entry's key is the name gitbin installs it
-// under; an alias is a second way to say that name (ripgrep for rg), never a
-// second name to install it as.
+// RegistryEntry is one registry entry. Its key is the name gitbin installs it under; an alias is another way to say
+// that name, never a second name to install it as.
 type RegistryEntry struct {
 	Source  string
 	Descr   string
 	Aliases []string
-	// Spec is the entry's `tag` and `pointer`
 	Spec
 }
 
 // HostConflict is a host that two registry files give different providers.
-// Providers maps each provider named to the files that name it.
 type HostConflict struct {
 	Host      string
 	Providers map[string][]string
@@ -52,20 +47,17 @@ func (c HostConflict) Error() string {
 	return fmt.Sprintf("registry files disagree on the provider of host %s: %s", c.Host, strings.Join(parts, "; "))
 }
 
-// Registry is every registry file merged: the packages by name, and the hosts'
-// providers.
+// Registry is every registry file merged.
 type Registry struct {
 	// Pkgs is each name's entries, one per distinct source, in file order.
-	Pkgs map[string][]RegistryEntry
-	// Hosts is host to provider for each host the files agree on.
+	Pkgs  map[string][]RegistryEntry
 	Hosts map[string]string
 	// Conflicts are the hosts the files disagree on; they are not in Hosts.
 	Conflicts map[string]HostConflict
 }
 
-// Add files an entry under name. An entry whose source the name already has is
-// the same entry again: the first keeps its description and gains any aliases
-// the later one adds.
+// Add files an entry under name. An entry with a source the name already has keeps its description and gains the
+// later one's aliases.
 func (r *Registry) Add(name string, e RegistryEntry) {
 	if r.Pkgs == nil {
 		r.Pkgs = map[string][]RegistryEntry{}
@@ -131,10 +123,7 @@ func (r Registry) EntryFor(name, source string) RegistryEntry {
 	return r.Entry(name)
 }
 
-// SpecFor is the tag template and pointer the registry has for the package name
-// installed from source: its entry of that name for that source, else any entry
-// for that source. A package the registry does not have, or has from another
-// source, gets the zero Spec, the defaults.
+// SpecFor is the Spec of name's entry for source, else of any entry for source, else the zero Spec.
 func (r Registry) SpecFor(name, source string) Spec {
 	for _, e := range r.Pkgs[name] {
 		if e.Source == source {
@@ -151,7 +140,6 @@ func (r Registry) SpecFor(name, source string) Spec {
 	return Spec{}
 }
 
-// Hosts' providers a registry file may state.
 var registryProviders = []string{"github", "gitlab"}
 
 type registryTOML struct {
@@ -171,14 +159,12 @@ type hostTOML struct {
 	Provider string `toml:"provider"`
 }
 
-// registryFile is one registry file as parsed.
 type registryFile struct {
 	pkgs  map[string]RegistryEntry
 	hosts map[string]string
 }
 
-// parseRegistryFile decodes one registry file, which has only these two
-// tables:
+// parseRegistryFile decodes one registry file:
 //
 //	[pkg.rg]
 //	source = "github.com/BurntSushi/ripgrep"
@@ -192,12 +178,8 @@ type registryFile struct {
 //	[host."git.example.org"]
 //	provider = "gitlab"
 //
-// `tag` is the tag template, with {version} exactly once ("v{version}" when
-// absent), and `pointer` the name of an asset whose content is the tag that holds
-// the binaries. A key gitbin does not know, a package without a source, a tag
-// without one {version}, a pointer that is not a file name, a provider it does
-// not speak, or a value of the wrong type is an error: the registry and gitbin
-// change together. path only names the file in error messages.
+// `tag` holds {version} exactly once ("v{version}" when absent); `pointer` names an asset whose content is the tag
+// holding the binaries. Anything unknown or invalid is an error: the registry and gitbin change together.
 func parseRegistryFile(data []byte, path string) (registryFile, error) {
 	var generic map[string]any
 	if _, err := toml.Decode(string(data), &generic); err != nil {
@@ -260,7 +242,6 @@ func parseRegistryFile(data []byte, path string) (registryFile, error) {
 	return f, nil
 }
 
-// registryFiles are the .toml files below dir, recursively, in path order.
 // A directory that does not exist has none.
 func registryFiles(dir string) ([]string, error) {
 	var paths []string
@@ -280,11 +261,8 @@ func registryFiles(dir string) ([]string, error) {
 	return paths, err
 }
 
-// LoadRegistry reads every .toml file below ~/.gitbin/registry, in path order,
-// and merges them. A package several files give with different sources keeps
-// each; one they give with the same source is one entry. A host the files give
-// different providers is a Conflict, not a Host. A missing directory is an empty
-// registry; an unreadable or invalid file is an error.
+// LoadRegistry reads and merges every .toml file below ~/.gitbin/registry, in path order. A missing directory is an
+// empty registry.
 func LoadRegistry() (Registry, error) {
 	base, err := store.RegistryBaseDir()
 	if err != nil {
@@ -338,18 +316,15 @@ func LoadRegistry() (Registry, error) {
 	return reg, nil
 }
 
-// SyncResult is what refreshing a registry source did: the short digest of the
-// registry files it had and of those it has, the same twice when it was current,
-// and From "" when it had none.
+// SyncResult is the short digests of a registry source's files before and after a refresh; From is "" when it had none.
 type SyncResult struct {
 	Source   string
 	From, To string
 	Err      error
 }
 
-// RefreshRegistry pulls the registry files of each source configured in
-// settings. Called by gitbin pull. fetching, when not nil, is told each source
-// and the file in it just before that file is downloaded.
+// RefreshRegistry pulls the registry files of each configured source. fetching, when not nil, is told each file just
+// before it is downloaded.
 func RefreshRegistry(fetching func(source, path string)) ([]SyncResult, error) {
 	cfg, err := LoadSettings()
 	if err != nil {
@@ -357,9 +332,6 @@ func RefreshRegistry(fetching func(source, path string)) ([]SyncResult, error) {
 	}
 	sources := cfg.Sources()
 
-	// One source per task, run through the same bounded pool the rest of the
-	// app uses for independent network fetches, rather than fetching sources
-	// one at a time.
 	tasks := make([]parallel.Task[SyncResult], len(sources))
 	for i, source := range sources {
 		tasks[i] = parallel.Task[SyncResult]{
@@ -386,12 +358,10 @@ func RefreshRegistry(fetching func(source, path string)) ([]SyncResult, error) {
 	return results, nil
 }
 
-// RegistryLabel is how a registry source is named in what gitbin prints of it,
-// the source whole: `registry - github.com/meop/gitbin-config`.
+// RegistryLabel is how a registry source is named in output.
 func RegistryLabel(source string) string { return "registry - " + source }
 
-// RegistryVersion is the short digest of the registry files source has here,
-// and the directory they are in; the digest is "" when there are none.
+// RegistryVersion is the short digest of source's registry files here, "" when there are none, and their directory.
 func RegistryVersion(source string) (version, dir string, err error) {
 	dir, err = store.RegistryDir(source)
 	if err != nil {
@@ -404,8 +374,6 @@ func RegistryVersion(source string) (version, dir string, err error) {
 	return digestOf(have), dir, nil
 }
 
-// cachedRegistryFiles are the .toml files at the top of dir, by name, each
-// with the git hash of its content.
 func cachedRegistryFiles(dir string) (map[string]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -428,8 +396,6 @@ func cachedRegistryFiles(dir string) (map[string]string, error) {
 	return have, nil
 }
 
-// digestOf is the short hash of a set of files, given each one's name and git
-// hash; "" for none.
 func digestOf(files map[string]string) string {
 	if len(files) == 0 {
 		return ""
@@ -446,11 +412,8 @@ func digestOf(files map[string]string) string {
 	return short(hex.EncodeToString(h.Sum(nil)))
 }
 
-// fetchAndCacheRegistry brings the registry files of source up to date. It
-// asks GitHub first for the .toml files at the root of the repository and
-// their git hashes, which needs no download, and fetches only those that differ
-// from the copy here. A cached file that is no longer there upstream is deleted.
-// Nothing is written when any file fails to download or is invalid.
+// fetchAndCacheRegistry fetches only the files whose git hash differs from the copy here, and deletes those gone
+// upstream. Nothing is written when any file fails to download or is invalid.
 func fetchAndCacheRegistry(source string, fetching func(source, path string)) (from, to string, err error) {
 	slug := strings.TrimPrefix(source, "github.com/")
 	if !strings.Contains(slug, "/") {
@@ -534,7 +497,6 @@ func gitBlobHash(data []byte) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// short is a git hash as git shortens one.
 func short(hash string) string {
 	if len(hash) > 7 {
 		return hash[:7]

@@ -23,10 +23,7 @@ type graphQLResponse struct {
 	} `json:"errors"`
 }
 
-// errorMessages joins the response's top-level GraphQL errors, if any. GitHub
-// answers 200 for a batch even when some of its aliased queries failed (a
-// renamed or deleted repo, a scope issue, a rate limit): those failures are
-// here, beside the data of the rest.
+// GitHub answers 200 for a batch even when some aliased queries failed; those errors sit beside the rest's data.
 func (resp graphQLResponse) errorMessages() string {
 	msgs := make([]string, 0, len(resp.Errors))
 	for _, e := range resp.Errors {
@@ -41,8 +38,7 @@ type releaseField struct {
 	LatestRelease *struct {
 		TagName string `json:"tagName"`
 	} `json:"latestRelease"`
-	// Refs are the tags of the pin's line under the spec's first form, BareRefs
-	// under its second, when it has one
+	// Refs are the tags of the pin's line under the spec's first form, BareRefs under its second
 	Refs     *refNodes `json:"tagRefs"`
 	BareRefs *refNodes `json:"bareTagRefs"`
 }
@@ -64,13 +60,10 @@ func (n *refNodes) names() []string {
 	return tags
 }
 
-// restWorkers bounds the REST update checks made at once
 const restWorkers = 5
 
-// BatchLatestVersions finds each item's latest tag. github.com's items go in
-// GraphQL batches when there is a token to send them with; every other item,
-// GitHub Enterprise hosts' and any with no token, is a REST lookup of its own,
-// run through a bounded pool.
+// BatchLatestVersions finds each item's latest tag. github.com items with a token go in GraphQL batches; the rest are
+// REST lookups through a bounded pool.
 func BatchLatestVersions(ctx context.Context, items []BatchItem, cacheTTL string) []BatchResult {
 	results := make([]BatchResult, len(items))
 	token, _ := ghapi.Token(ghapi.Host)
@@ -119,9 +112,6 @@ func BatchLatestVersions(ctx context.Context, items []BatchItem, cacheTTL string
 	return results
 }
 
-// restLatest is one item's latest tag by REST: the latest release's when it is
-// one of the item's template, else the newest such tag; for a pinned install the
-// newest tag its pin matches.
 func restLatest(ctx context.Context, item BatchItem) BatchResult {
 	r, err := parseSource(item.Source)
 	if err != nil {
@@ -135,7 +125,6 @@ func restLatest(ctx context.Context, item BatchItem) BatchResult {
 	return BatchResult{Key: item.Key, LatestTag: tag, Err: err}
 }
 
-// pinnedTag is the newest stable tag in the item's pin's line, by a tag query
 func pinnedTag(ctx context.Context, r repoRef, item BatchItem) (string, error) {
 	return provider.PinnedTag(ctx, item.Source, item.Spec, item.Pin, finder{r})
 }
@@ -239,15 +228,10 @@ func buildBatchQuery(items []BatchItem, aliases []string, ownerMap map[string][2
 	return b.String()
 }
 
-// errNeedTags says the latest release is not one of the item's template, so its
-// tags are to be asked
 var errNeedTags = errors.New("latest release is not one of the template's tags")
 
-// extractTag is the item's tag from its part of the batch's answer: the latest
-// release's when that is one of the item's template, errNeedTags when it is not,
-// and for a pin the newest tag of its line. GitHub takes a refPrefix only as a whole ref
-// namespace ("refs/tags/"), so the prefix goes in the name query, and what
-// comes back is filtered here.
+// GitHub takes a refPrefix only as a whole ref namespace, so the prefix goes in the name query and the answer is
+// filtered here.
 func extractTag(rf releaseField, item BatchItem) (string, error) {
 	if item.Pin.Raw == "" {
 		if rf.LatestRelease == nil {
@@ -270,8 +254,6 @@ func extractTag(rf releaseField, item BatchItem) (string, error) {
 	return "", fmt.Errorf("%s: %w matching %q", item.Source, provider.ErrNoMatch, item.Pin.Raw)
 }
 
-// tagsLatest is the item's newest stable tag of its template by a tag query, for a repo whose latest
-// release is another's
 func tagsLatest(ctx context.Context, item BatchItem, latest string) (string, error) {
 	r, err := parseSource(item.Source)
 	if err != nil {

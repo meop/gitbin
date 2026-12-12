@@ -30,10 +30,8 @@ func TestJournal_RollbackReversesNewestFirst(t *testing.T) {
 	}
 }
 
-// TestJournal_RollbackContinuesPastAFailingUndo covers the case rollback
-// exists for: the step that resists undoing is usually the locked file that
-// failed the op in the first place, and stopping there would strand every
-// earlier step half-applied — exactly the state being rolled back from.
+// The step that resists undoing is usually the locked file that failed the op, and stopping there would strand every
+// earlier step.
 func TestJournal_RollbackContinuesPastAFailingUndo(t *testing.T) {
 	undone := 0
 	jrn := &journal{}
@@ -135,9 +133,6 @@ func TestPrune_KeepsOnlyTheVersionFileAndItsVersion(t *testing.T) {
 	}
 }
 
-// TestShimUndo_RestampsAtWhatTheShimRanBefore is the heart of the sync
-// rollback: a shim gitbin re-pointed (or destroyed on the way to re-pointing)
-// goes back to the target it named when the undo was recorded.
 func TestShimUndo_RestampsAtWhatTheShimRanBefore(t *testing.T) {
 	withHome(t)
 	fakeMallet(t)
@@ -194,9 +189,7 @@ func TestShimUndo_RemovesShimTheOpCreated(t *testing.T) {
 	}
 }
 
-// TestFontUndo_ReinstallsOverwrittenFont covers the common shape: the new
-// release keeps the font's file name, so installing it overwrote the old copy
-// in place and reinstalling from the old extract dir is the whole undo.
+// The new release keeps the font's file name, so reinstalling from the old extract dir is the whole undo.
 func TestFontUndo_ReinstallsOverwrittenFont(t *testing.T) {
 	home := withHome(t)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
@@ -220,9 +213,7 @@ func TestFontUndo_ReinstallsOverwrittenFont(t *testing.T) {
 	}
 }
 
-// TestFontUndo_RemovesRenamedFontBeforeRestoring covers the other shape: the
-// new release renamed the file, so the copy just installed is a second file
-// that has to go before the old one comes back.
+// The new release renamed the file, so the new copy has to go before the old one comes back.
 func TestFontUndo_RemovesRenamedFontBeforeRestoring(t *testing.T) {
 	home := withHome(t)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
@@ -245,14 +236,8 @@ func TestFontUndo_RemovesRenamedFontBeforeRestoring(t *testing.T) {
 	}
 }
 
-// TestSyncBinShims_RollbackRestoresShimAfterFailedCreate is the regression for
-// the reported Windows bug: `gitbin up` from inside pwsh found a pwsh update,
-// could not restamp ~/.gitbin/bin/pwsh.exe because the running shell held it,
-// and the run still advanced the manifest to the new version while dropping
-// the shim it had failed to re-point — leaving a manifest that named a version
-// not on disk and had forgotten a shim that was, invisible to `gitbin ls` and an
-// orphan to `gitbin tidy`. The shim work must journal enough to put the package
-// back before the caller decides not to write the entry at all.
+// A shim that could not be restamped (a running program holds it) must be put back before the caller declines to
+// write the manifest entry.
 func TestSyncBinShims_RollbackRestoresShimAfterFailedCreate(t *testing.T) {
 	withHome(t)
 	extracts, err := store.ExtractsDir()
@@ -268,8 +253,7 @@ func TestSyncBinShims_RollbackRestoresShimAfterFailedCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// No fakeMallet staged yet, so every shim.Create fails the way a locked
-	// target does.
+	// No fakeMallet staged yet, so shim.Create fails the way a locked target does.
 	jrn := &journal{}
 	name := exeName("pwsh")
 	installed, errs := syncBinShims(jrn, filepath.Join(extracts, "pwsh"),
@@ -281,7 +265,6 @@ func TestSyncBinShims_RollbackRestoresShimAfterFailedCreate(t *testing.T) {
 		t.Errorf("expected a failed create to not be recorded as installed, got %v", installed)
 	}
 
-	// Rolling back has to restamp at what the shim ran before.
 	fakeMallet(t)
 	if rbErrs := jrn.Rollback(); len(rbErrs) != 0 {
 		t.Fatalf("unexpected rollback errors: %v", rbErrs)
@@ -299,9 +282,7 @@ func TestSyncBinShims_RollbackRestoresShimAfterFailedCreate(t *testing.T) {
 	}
 }
 
-// TestApplyShimPlan_RollbackRemovesShimsFromAFailedAdd covers add's half: a
-// package whose second shim fails must leave nothing of its first behind,
-// since no manifest entry will be written to remember it.
+// A package whose second shim fails leaves nothing of its first, since no manifest entry will remember it.
 func TestApplyShimPlan_RollbackRemovesShimsFromAFailedAdd(t *testing.T) {
 	withHome(t)
 	binDir, err := store.BinDir()

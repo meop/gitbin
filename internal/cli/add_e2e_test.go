@@ -16,8 +16,6 @@ import (
 	"github.com/meop/gitbin/internal/provider"
 )
 
-// toolArchive is a release archive for this platform holding one executable,
-// named after the tool
 func toolArchive(t *testing.T, name string) (file string, body []byte) {
 	t.Helper()
 	exe := name
@@ -49,8 +47,7 @@ func toolArchive(t *testing.T, name string) (file string, body []byte) {
 	return name + "-" + runtime.GOOS + "-" + runtime.GOARCH + ".tar.gz", buf.Bytes()
 }
 
-// add installs from a host it probed, and records that host in the manifest;
-// an install from github.com records nothing
+// add records a probed host once something is installed from it; github.com is never recorded
 func TestRunAdd_RecordsAProbedHostOnceInstalled(t *testing.T) {
 	e := newSourcesEnv(t)
 	serveFakeMallet(t)
@@ -82,7 +79,6 @@ func TestRunAdd_RecordsAProbedHostOnceInstalled(t *testing.T) {
 		t.Errorf("the probed host is recorded: %v", m.Hosts)
 	}
 
-	// from github.com, nothing is recorded, and the host in the manifest stays
 	if err := runAdd(cmdWithContext(), []string{"org/other"}); err != nil {
 		t.Fatalf("%v\n%s", err, e.out.String())
 	}

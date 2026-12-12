@@ -1,5 +1,4 @@
-// Package gh is the GitHub provider: GitHub's REST API, and its GraphQL for
-// batches of update checks, for github.com and for GitHub Enterprise hosts.
+// Package gh is the GitHub provider, for github.com and GitHub Enterprise hosts.
 package gh
 
 import (
@@ -27,8 +26,7 @@ var (
 	ErrAuthFailed  = provider.ErrAuthFailed
 )
 
-// GitHub is the provider.Provider that asks GitHub's API. It is stateless: each
-// call takes the full source, and the host in it says which API is asked.
+// GitHub is the provider.Provider that asks GitHub's API. It is stateless: the host in each source says which API.
 type GitHub struct{}
 
 func New() *GitHub { return &GitHub{} }
@@ -49,8 +47,7 @@ func (*GitHub) DownloadAsset(ctx context.Context, source, tag, pattern, dest str
 	return DownloadAsset(ctx, source, tag, pattern, dest)
 }
 
-// Checksums are the digests the API gives the assets themselves: gh's
-// own, with no checksum list to read.
+// Checksums are the digests the API gives the assets themselves.
 func (*GitHub) Checksums(_ context.Context, _ string, _ Release, assets []Asset) (map[string]string, error) {
 	return provider.DigestChecksums(assets), nil
 }
@@ -63,12 +60,9 @@ func (*GitHub) BatchLatestVersions(ctx context.Context, items []BatchItem, cache
 	return BatchLatestVersions(ctx, items, cacheTTL)
 }
 
-// repoRef is a source as GitHub names it: the host whose API to ask, and the
-// repository on it.
 type repoRef struct{ host, owner, repo string }
 
-// parseSource splits a GitHub source. GitHub's projects are exactly owner/repo,
-// so a longer path is not one.
+// GitHub's projects are exactly owner/repo.
 func parseSource(source string) (repoRef, error) {
 	host, p, err := provider.SplitSource(source)
 	if err != nil {
@@ -89,8 +83,7 @@ func (r repoRef) getJSON(ctx context.Context, rest string, out any) error {
 	return ghapi.GetJSONFor(ctx, r.host, r.path(rest), out)
 }
 
-// sanitizeRelease rejects rel if any asset name is unsafe, rather than
-// silently dropping just that one asset.
+// sanitizeRelease rejects the whole release for one unsafe asset name rather than dropping that asset.
 func sanitizeRelease(rel Release) (Release, error) {
 	for _, a := range rel.Assets {
 		if !provider.ValidAssetName(a.Name) {
@@ -100,14 +93,11 @@ func sanitizeRelease(rel Release) (Release, error) {
 	return rel, nil
 }
 
-// perPage is the most refs GitHub lists in one page
 const perPage = 100
 
-// maxTagPages is how many pages of a tag query are read, which is as many tags as
-// one prefix is expected to have
+// maxTagPages is as many tags as one prefix is expected to have
 const maxTagPages = 10
 
-// restRelease is a release as GitHub's REST API spells it
 type restRelease struct {
 	TagName    string `json:"tag_name"`
 	Prerelease bool   `json:"prerelease"`
@@ -121,7 +111,6 @@ type restRelease struct {
 	} `json:"assets"`
 }
 
-// fetchRelease is the release at path (latest, or tags/<tag>), sanitized
 func fetchRelease(ctx context.Context, r repoRef, which string) (Release, error) {
 	var rr restRelease
 	if err := r.getJSON(ctx, "releases/"+which, &rr); err != nil {
@@ -134,8 +123,7 @@ func fetchRelease(ctx context.Context, r repoRef, which string) (Release, error)
 	return sanitizeRelease(rel)
 }
 
-// escapeRef is a tag, or the start of one, as GitHub takes it in a path: a tag
-// may have slashes ("@biomejs/biome@2.0.4"), which stay what they are
+// a tag may have slashes ("@biomejs/biome@2.0.4"), which stay as they are
 func escapeRef(ref string) string {
 	segs := strings.Split(ref, "/")
 	for i, seg := range segs {
@@ -144,7 +132,6 @@ func escapeRef(ref string) string {
 	return strings.Join(segs, "/")
 }
 
-// finder is a repo as provider.Latest and provider.Matching ask it
 type finder struct{ r repoRef }
 
 func (f finder) Latest(ctx context.Context) (Release, error) { return fetchRelease(ctx, f.r, "latest") }
@@ -157,8 +144,6 @@ func (f finder) Tags(ctx context.Context, prefix string) ([]string, error) {
 	return matchingTags(ctx, f.r, prefix)
 }
 
-// matchingTags are the names of the repo's tags that start with prefix, by
-// GitHub's matching-refs
 func matchingTags(ctx context.Context, r repoRef, prefix string) ([]string, error) {
 	base := "git/matching-refs/tags"
 	if prefix != "" {
@@ -182,8 +167,8 @@ func matchingTags(ctx context.Context, r repoRef, prefix string) ([]string, erro
 	return tags, nil
 }
 
-// GetLatestRelease is the repo's latest release when its tag is one of the spec's template,
-// and otherwise the newest of the template's tags that has a release.
+// GetLatestRelease is the latest release when its tag fits the spec's template, else the newest template tag with a
+// release.
 func GetLatestRelease(ctx context.Context, source string, spec provider.Spec) (Release, error) {
 	r, err := parseSource(source)
 	if err != nil {
@@ -192,7 +177,7 @@ func GetLatestRelease(ctx context.Context, source string, spec provider.Spec) (R
 	return provider.Latest(ctx, source, spec, finder{r})
 }
 
-// GetReleaseByTag fetches the release of a tag, as given
+// GetReleaseByTag fetches the release of a tag, as given.
 func GetReleaseByTag(ctx context.Context, source, tag string) (Release, error) {
 	r, err := parseSource(source)
 	if err != nil {
@@ -201,8 +186,7 @@ func GetReleaseByTag(ctx context.Context, source, tag string) (Release, error) {
 	return viewRelease(ctx, r, tag)
 }
 
-// FindLatestMatching fetches the newest stable release in c's line, among the
-// spec's template's tags
+// FindLatestMatching fetches the newest stable release in c's line, among the spec's template's tags.
 func FindLatestMatching(ctx context.Context, source string, c config.Constraint, spec provider.Spec) (Release, error) {
 	r, err := parseSource(source)
 	if err != nil {
@@ -211,9 +195,8 @@ func FindLatestMatching(ctx context.Context, source string, c config.Constraint,
 	return provider.Matching(ctx, source, spec, c, finder{r})
 }
 
-// DownloadAsset writes every asset of tag's release whose name matches the
-// glob pattern into dest, each replacing what is there by rename. A pattern no
-// asset matches is an error.
+// DownloadAsset writes every asset of tag's release matching the glob pattern into dest, replacing by rename. A pattern
+// no asset matches is an error.
 func DownloadAsset(ctx context.Context, source, tag, pattern, dest string) error {
 	r, err := parseSource(source)
 	if err != nil {
@@ -262,7 +245,6 @@ func downloadTo(ctx context.Context, host, apiPath, file string) error {
 	return os.Rename(tmp.Name(), file)
 }
 
-// viewRelease fetches and sanitizes tag's release.
 func viewRelease(ctx context.Context, r repoRef, tag string) (Release, error) {
 	return fetchRelease(ctx, r, "tags/"+escapeRef(tag))
 }

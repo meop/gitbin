@@ -79,14 +79,12 @@ func runTidy(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// pruneExtract and pruneDownloadVersion are golie's; see its tidy package.
 func pruneExtract(path, pkgsDir string) error { return tidy.PruneExtract(path, pkgsDir) }
 
 func pruneDownloadVersion(releaseDir, src, version string) {
 	tidy.PruneDownloadVersion(releaseDir, src, version)
 }
 
-// tidyDirs is the part of ~/.gitbin golie's tidy looks at.
 func tidyDirs() (tidy.Dirs, error) {
 	l, err := store.Layout()
 	if err != nil {
@@ -95,9 +93,7 @@ func tidyDirs() (tidy.Dirs, error) {
 	return tidy.DirsOf(l)
 }
 
-// cleanBrokenInstalls removes manifest entries whose shim or extract is missing,
-// and trims BinNames for entries where only some shims are missing. What is
-// broken and how it is removed are golie's (tidy.FindBroken, tidy.RemoveBroken).
+// cleanBrokenInstalls removes entries whose shim or extract is missing, and trims those with only some shims missing.
 func cleanBrokenInstalls(manifest *config.Manifest, releaseDir string) bool {
 	dirs, err := tidyDirs()
 	if err != nil {
@@ -120,10 +116,8 @@ func cleanBrokenInstalls(manifest *config.Manifest, releaseDir string) bool {
 
 	manifestTouched := false
 	for _, it := range items {
-		// A shim that will not delete keeps its manifest entry: dropping the
-		// entry anyway would turn a file gitbin still owns into an orphan only
-		// the *next* tidy could name, and only for bins — the font sweep does
-		// not scan for untracked files at all.
+		// A shim that will not delete keeps its entry: dropping it would make a file gitbin owns an orphan only the next tidy
+		// could name, and the font sweep never would.
 		changed, stuck := tidy.RemoveBroken(manifest, it, dirs)
 		for _, st := range stuck {
 			ui.Fail("%s: could not remove shim: %v", filepath.Base(st.Path), st.Err)
@@ -140,9 +134,7 @@ func cleanBrokenInstalls(manifest *config.Manifest, releaseDir string) bool {
 	return true
 }
 
-// cleanOrphanedFonts removes manifest font entries that are not (fully) installed in the
-// user font directory or registry. Because the font is tracked in the manifest, gitbin owns it
-// and may also clean up any partial remnants (file or registry entry) left behind.
+// The font is tracked, so gitbin owns it and may clean up a partial remnant (file or registry entry).
 func cleanOrphanedFonts(manifest *config.Manifest, releaseDir string) bool {
 	fontsDir, err := userFontDir()
 	if err != nil {
@@ -226,14 +218,12 @@ func cleanOrphanedFonts(manifest *config.Manifest, releaseDir string) bool {
 	return true
 }
 
-// cleanOrphanedBinShims removes files in bin/ that have no corresponding manifest entry.
 func cleanOrphanedBinShims(manifest *config.Manifest) bool {
 	binDir, err := store.BinDir()
 	if err != nil {
 		return false
 	}
 
-	// only gitbin's own shims are gitbin's to clean up
 	paths := tidy.FindOrphanShims(manifest, binDir, []string{exeName(binGitbin)}, shim.IsShim)
 	binRows := make([][]string, len(paths))
 	for i, p := range paths {
@@ -262,7 +252,6 @@ func cleanOrphanedBinShims(manifest *config.Manifest) bool {
 	return true
 }
 
-// orphanState says why an extract dir is an orphan: no install names it, or an op left it staged or aside.
 func orphanState(o tidy.OrphanExtract) string {
 	if o.Leftover {
 		return "left over"
@@ -270,7 +259,6 @@ func orphanState(o tidy.OrphanExtract) string {
 	return "not installed"
 }
 
-// cleanOrphanedExtracts removes extract dirs no manifest entry names, and what an op left staged or aside.
 func cleanOrphanedExtracts(manifest *config.Manifest) bool {
 	pkgsDir, err := store.ExtractsDir()
 	if err != nil {
@@ -306,8 +294,7 @@ func cleanOrphanedExtracts(manifest *config.Manifest) bool {
 	return true
 }
 
-// sourceDepth is how many path elements a source has under download/:
-// github.com/owner/repo.
+// download/<host>/<owner>/<repo>
 const sourceDepth = 3
 
 func cleanOrphanedReleases(releaseDir string, manifest *config.Manifest) bool {
@@ -341,10 +328,7 @@ func cleanOrphanedReleases(releaseDir string, manifest *config.Manifest) bool {
 	return true
 }
 
-// cleanOrphanedHosts drops the manifest's host entries that no installed source
-// is on any more, and those the registry now states: a host's provider is only
-// kept for installs that need it, and where nothing else says it. Which hosts
-// no install is on is golie's (tidy.FindOrphanHosts, tidy.PruneOrphanHosts).
+// A host's provider is kept only while an install needs it and nothing else says it.
 func cleanOrphanedHosts(manifest *config.Manifest, reg config.Registry) bool {
 	hosts := tidy.FindOrphanHosts(manifest)
 	for host := range manifest.Hosts {
@@ -373,8 +357,6 @@ func cleanOrphanedHosts(manifest *config.Manifest, reg config.Registry) bool {
 	return true
 }
 
-// cleanStaleHTTPCache removes GitHub API answers in cache/ older than the
-// cache ttl.
 func cleanStaleHTTPCache(cfg *config.Settings) bool {
 	cacheDir, err := store.HTTPCacheDir()
 	if err != nil {

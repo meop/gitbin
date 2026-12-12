@@ -18,8 +18,7 @@ func defaultLockPath() (string, error) {
 	return filepath.Join(dir, ".lock"), nil
 }
 
-// CheckLock attempts a single non-blocking lock acquisition to detect whether
-// another gitbin process is running. Returns nil if the lock is free.
+// CheckLock tries the lock once, without blocking, and returns nil if it is free.
 func CheckLock() error {
 	path, err := lockPathFn()
 	if err != nil {

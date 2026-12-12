@@ -83,13 +83,9 @@ func runRemove(cmd *cobra.Command, args []string) error {
 	}
 
 	successCount := 0
-	// Shims and fonts first, extract dir last, manifest entry last of all: every
-	// step here destroys something, so nothing can be rolled back — what keeps
-	// the state consistent instead is ordering plus a strict commit. A shim that
-	// will not delete (a binary the running shell holds open) leaves the package
-	// fully described in the manifest, extract dir and all, so the retry that
-	// finishes the job has everything it needs. Dropping the entry there would
-	// strand the shim as an orphan only tidy could name.
+	// Nothing here can be rolled back, so order keeps the state consistent: shims and fonts, then the extract dir, then
+	// the manifest entry. A shim that will not delete leaves the package fully described for the retry; dropping the
+	// entry would strand the shim as an orphan.
 	for _, t := range targets {
 		failReason := ""
 		for shimName := range t.pkg.AllBins() {
@@ -145,8 +141,7 @@ func runRemove(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// shownAssets are pkg's assets as the files they are, not the templates the
-// manifest keeps: by the release's downloads where they are still there
+// shownAssets are pkg's assets as files rather than templates, by the release's downloads where still there.
 func shownAssets(source string, pkg config.PackageEntry) []string {
 	var have []string
 	tag := pkg.Tag

@@ -13,24 +13,18 @@ import (
 	"github.com/meop/gitbin/internal/resolve"
 )
 
-// pickedSource is the source chosen for a typed name: what to install it as,
-// where from, and the release the lookup found there when a host lookup did.
+// pickedSource carries the release a host lookup found, when one did.
 type pickedSource struct {
 	name    string
 	source  string
 	release *provider.Release
-	// spec is the registry's tag template and pointer for the source
-	spec provider.Spec
+	spec    provider.Spec
 }
 
-// hostOf is the host of a source
 func hostOf(source string) string { return manifest.HostOf(source) }
 
-// chooseSource resolves a typed name (without its version) to one source, by
-// the rules of package resolve. One match is taken. Several are a numbered
-// pick in host order, or with --yes the first row, unless a host ahead of it
-// failed to answer, which leaves the row it would take unknown. An error is the
-// reason to skip the name, and the others go on.
+// chooseSource resolves a typed name to one source. Several matches are a numbered pick in host order, or with --yes
+// the first row, unless a host ahead of it failed to answer. An error skips the name, and the others go on.
 func chooseSource(ctx context.Context, ci *cmdInit, typed, ver string) (pickedSource, error) {
 	out, err := ci.resolver.Resolve(ctx, typed, ver)
 	if err != nil {
@@ -39,7 +33,7 @@ func chooseSource(ctx context.Context, ci *cmdInit, typed, ver string) (pickedSo
 	if len(out.Matches) == 0 {
 		return pickedSource{}, noMatch(typed, out)
 	}
-	// a failed host is not an absent one: its failure is shown beside what the others found
+	// a failed host is not an absent one
 	for _, f := range out.Failed {
 		ui.Warn("%s: %s: %v", typed, f.Host, f.Err)
 	}
@@ -58,8 +52,6 @@ func chooseSource(ctx context.Context, ci *cmdInit, typed, ver string) (pickedSo
 	return pickedSource{name: pick.Name, source: pick.Source, release: pick.Release, spec: ci.registry.SpecFor(pick.Name, pick.Source)}, nil
 }
 
-// pickMatch is the user's choice among several matches, rows in host order:
-// --yes takes the first, and with nobody to ask there is no choice to make.
 func pickMatch(typed string, out resolve.Outcome) (resolve.Match, error) {
 	if yes {
 		return out.Matches[0], nil
@@ -86,8 +78,6 @@ func pickMatch(typed string, out resolve.Outcome) (resolve.Match, error) {
 	})
 }
 
-// noMatch says why a name resolved to nothing: which hosts failed to answer,
-// which answered that the project is not there, and any note on the way.
 func noMatch(typed string, out resolve.Outcome) error {
 	var parts []string
 	if len(out.Failed) > 0 {
@@ -131,8 +121,6 @@ func lastComponent(source string) string {
 	return last
 }
 
-// releaseOf is the release a picked source has for ver: the one its lookup
-// found, or else asked of its host now.
 func releaseOf(ctx context.Context, client provider.Provider, p pickedSource, ver string) (provider.Release, error) {
 	if p.release != nil {
 		return *p.release, nil

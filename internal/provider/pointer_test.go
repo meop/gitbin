@@ -10,11 +10,9 @@ import (
 	"github.com/meop/gitbin/internal/provider"
 )
 
-// llamaSpec is how llama.cpp's registry entry names its pointer
 var llamaSpec = provider.Spec{Pointer: "nightly-tag.txt"}
 
-// pointered serves a project shaped as llama.cpp's: the stable release v1.1.0 has only nightly-tag.txt, naming
-// the tag b12858, a prerelease, which has the binaries
+// pointered's stable release v1.1.0 has only nightly-tag.txt, naming the prerelease b12858, which has the binaries.
 type pointered struct {
 	stubProvider
 	tag string

@@ -1,12 +1,8 @@
-// Package faketool lets a test stand a shell script in for a real executable
-// — wedge's mallet — on every platform.
+// Package faketool lets a test stand a shell script in for a real executable on every platform.
 //
-// On Unix a script with a #! line is an executable, and that is all Write
-// does. Windows runs only a real program from a path ending in .exe, so there
-// the fake is the test binary itself, copied to that path, with the script
-// beside it: when a binary started that way finds its script, Main runs it
-// with sh and exits, before any test does. A package whose tests call Write
-// therefore has to call Main first thing in its TestMain.
+// Windows runs only a real program from a path ending in .exe, so there the fake is the test binary itself, with the
+// script beside it, which Main runs with sh before any test. A package whose tests call Write has to call Main first
+// thing in its TestMain.
 package faketool
 
 import (
@@ -20,12 +16,9 @@ import (
 	"testing"
 )
 
-// scriptSuffix names the script that sits beside a fake on windows.
 const scriptSuffix = ".fake.sh"
 
-// Main runs the script this binary is standing in for, if it is standing in
-// for one, and does not return. Otherwise it returns at once and the tests
-// run as usual.
+// Main runs the script this binary stands in for and does not return; otherwise it returns at once.
 func Main() {
 	if runtime.GOOS != "windows" {
 		return
@@ -59,8 +52,7 @@ func Main() {
 	}
 }
 
-// findSh locates a POSIX sh on windows: the one Git for Windows ships. Never
-// a bare "bash", which on windows can be the WSL launcher in System32.
+// Never a bare "bash", which on windows can be the WSL launcher in System32.
 func findSh() (string, error) {
 	for _, root := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramW6432"), `C:\Program Files`} {
 		if root == "" {
@@ -83,10 +75,8 @@ func fileExists(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// Write stands script — the body of a shell script, with no #! line — in for
-// the executable at path, and returns the bytes now at path, for a test that
-// pins the fake by content. On windows a test that cannot be given an sh is
-// skipped.
+// Write stands script, a shell body with no #! line, in for the executable at path, and returns the bytes now at path.
+// On windows a test with no sh is skipped.
 func Write(t testing.TB, path, script string) []byte {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {

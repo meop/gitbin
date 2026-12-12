@@ -7,9 +7,7 @@ import (
 	"strings"
 )
 
-// IsChecksumFile says whether a release asset's name is a checksum list a
-// provider may read: one ending checksums.txt (glab's is checksums.txt, a
-// project's is often <name>_checksums.txt) or SHA256SUMS.
+// IsChecksumFile says whether an asset name is a checksum list: ending checksums.txt, or SHA256SUMS.
 func IsChecksumFile(name string) bool {
 	n := strings.ToLower(name)
 	return strings.HasSuffix(n, "checksums.txt") || strings.HasSuffix(n, "sha256sums")
@@ -17,10 +15,8 @@ func IsChecksumFile(name string) bool {
 
 var sumLine = regexp.MustCompile(`^([0-9a-fA-F]{64})[ \t]+\*?(.+?)\s*$`)
 
-// ParseChecksums reads a list in sha256sum's format: a SHA256 in hex, then
-// the file's name, set apart by two spaces (text mode) or a space and a star
-// (binary mode). It gives each name's hash in lowercase hex. A line that is not
-// one is skipped, as a comment or another hash's would be.
+// ParseChecksums reads sha256sum's format, text or binary mode, giving each name's hash in lowercase hex. Other lines
+// are skipped.
 func ParseChecksums(r io.Reader) (map[string]string, error) {
 	sums := map[string]string{}
 	sc := bufio.NewScanner(r)
@@ -36,8 +32,7 @@ func ParseChecksums(r io.Reader) (map[string]string, error) {
 	return sums, sc.Err()
 }
 
-// DigestChecksums is what a provider whose API gives each asset a digest
-// ("sha256:<hex>") answers Checksums with: the SHA256 ones, by asset name.
+// DigestChecksums are the SHA256 digests ("sha256:<hex>") an API gives assets, by asset name.
 func DigestChecksums(assets []Asset) map[string]string {
 	sums := map[string]string{}
 	for _, a := range assets {

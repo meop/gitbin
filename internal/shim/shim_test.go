@@ -29,8 +29,7 @@ func withHome(t *testing.T) string {
 	return tmp
 }
 
-// fakeMallet stands a script in for mallet in shimDir that records its args to
-// a file alongside it, then exits 0.
+// fakeMallet stands in a mallet that records its args beside it and exits 0.
 func fakeMallet(t *testing.T, shimDir string) {
 	t.Helper()
 	faketool.Write(t, filepath.Join(shimDir, golie.ExeName("mallet")), `echo "$@" > "$(dirname "$0")/mallet-args.txt"`)
@@ -107,8 +106,7 @@ func TestRemove_Idempotent(t *testing.T) {
 	}
 }
 
-// writeFakeShim stamps what IsShim looks for: a source path inside gitbin's
-// extract dir.
+// writeFakeShim stamps what IsShim looks for: a source path inside gitbin's extract dir.
 func writeFakeShim(t *testing.T, path string) {
 	t.Helper()
 	extracts, err := store.ExtractsDir()

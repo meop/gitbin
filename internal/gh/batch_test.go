@@ -279,9 +279,7 @@ func TestExecuteBatch_InvalidSourceSkipped(t *testing.T) {
 	}
 }
 
-// TestExecuteBatch_CommandFailure confirms a request that fails outright (a
-// server error, a refused token, ...) surfaces as every item's error, not just
-// a subset or a panic.
+// A request that fails outright is every item's error.
 func TestExecuteBatch_CommandFailure(t *testing.T) {
 	fakeGraphQL(t, 502, "boom")
 
@@ -301,8 +299,6 @@ func TestExecuteBatch_CommandFailure(t *testing.T) {
 	}
 }
 
-// TestExecuteBatch_MalformedResponse confirms invalid JSON from GraphQL is
-// reported per-item rather than panicking.
 func TestExecuteBatch_MalformedResponse(t *testing.T) {
 	fakeGraphQL(t, 200, `not json`)
 
@@ -317,10 +313,7 @@ func TestExecuteBatch_MalformedResponse(t *testing.T) {
 	}
 }
 
-// TestExecuteBatch_MissingDataNoErrors covers the "no data for %s" fallback
-// specifically when the response has neither the expected alias nor any
-// top-level GraphQL errors to explain why (distinct from
-// TestBatchLatestVersions_SurfacesGraphQLError, which has errors to surface).
+// No alias data and no top-level errors still reports each item.
 func TestExecuteBatch_MissingDataNoErrors(t *testing.T) {
 	fakeGraphQL(t, 200, `{"data":{}}`)
 
@@ -355,8 +348,7 @@ func TestBatchLatestVersions_SurfacesGraphQLError(t *testing.T) {
 	}
 }
 
-// GraphQL is github.com's, and needs a token to send: an Enterprise host's items are
-// REST lookups, each its own, whatever token there is
+// an Enterprise host's items are REST lookups whatever token there is; GraphQL is github.com's, with a token
 func TestBatchLatestVersions_RESTForEnterpriseHostsAndGraphQLForGitHub(t *testing.T) {
 	s := fakeAPI(t)
 	s.GraphQL = func(string) (int, string) {

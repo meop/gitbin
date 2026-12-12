@@ -15,10 +15,7 @@ func main() {
 	cmd, err := root.ExecuteC()
 	if err != nil {
 		if err.Error() != "" {
-			// errSilent (empty message) means a subcommand already reported its
-			// own failure via ui.Fail; anything with a real message here is a
-			// cobra-level error (bad flag, wrong arg count) that nothing else
-			// has shown the user yet.
+			// errSilent means a subcommand already reported its failure; anything else is a cobra error nothing has shown yet.
 			ui.Fail("%v", err)
 			_ = cmd.Help()
 		}

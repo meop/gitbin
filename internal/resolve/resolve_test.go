@@ -20,8 +20,6 @@ import (
 	"github.com/meop/gitbin/internal/resolve"
 )
 
-// env is a resolver over a fake GitHub (github.com and Enterprise hosts on it)
-// and a fake probe, with an empty registry and manifest the test fills.
 type env struct {
 	gh       *fakegh.Server
 	gl       *fakegitlab.Server
@@ -49,7 +47,6 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-// release puts a release of tag on repo of the fake GitHub, or of an Enterprise host's when host is not "".
 func (e *env) release(host, repo string, tags ...string) {
 	s := e.gh
 	if host != "" {
@@ -60,18 +57,15 @@ func (e *env) release(host, repo string, tags ...string) {
 	}
 }
 
-// add puts an entry in the registry the resolver reads.
 func (e *env) add(name string, entry config.RegistryEntry) {
 	e.registry.Add(name, entry)
 	e.r.Registry = e.registry
 }
 
-// ghe makes host a known Enterprise host, by the manifest.
 func (e *env) ghe(host string) {
 	e.manifest.Hosts[host] = manifest.Host{Provider: provider.GitHub}
 }
 
-// glRelease puts a release of tag on project of the fake gitlab.com, or of a self-managed host's when host is not "".
 func (e *env) glRelease(host, project string, tags ...string) {
 	s := e.gl
 	if host != "" {
@@ -467,9 +461,7 @@ func TestFind_NothingIsKept(t *testing.T) {
 	}
 }
 
-// TestBareName_ADuplicateNameIsEveryDistinctSourceInHostOrder: files that give
-// one name different sources leave a pick, in host order; the same source twice
-// is one row.
+// Files that give one name different sources leave a pick in host order; the same source twice is one row.
 func TestBareName_ADuplicateNameIsEveryDistinctSourceInHostOrder(t *testing.T) {
 	e := newEnv(t)
 	e.ghe("ghe.example.com")
@@ -496,7 +488,6 @@ func TestBareName_ADuplicateNameIsEveryDistinctSourceInHostOrder(t *testing.T) {
 	}
 }
 
-// TestBareName_InstalledOrBuiltInIsOneSourceEvenWhenTheRegistryHasMore
 func TestBareName_InstalledIsOneSourceEvenWhenTheRegistryHasMore(t *testing.T) {
 	e := newEnv(t)
 	e.add("tool", config.RegistryEntry{Source: "github.com/org/tool"})
@@ -511,8 +502,7 @@ func TestBareName_InstalledIsOneSourceEvenWhenTheRegistryHasMore(t *testing.T) {
 	}
 }
 
-// TestConflictedHost: a host two registry files give different providers is not
-// known and not in the order, and any use of it says why.
+// A host two registry files give different providers is unknown and not in the order, and any use of it says why.
 func TestConflictedHost(t *testing.T) {
 	e := newEnv(t)
 	e.hosts.Conflicts = map[string]error{"git.example.org": errors.New("registry files disagree on the provider of host git.example.org")}

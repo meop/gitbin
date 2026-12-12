@@ -12,9 +12,7 @@ $IsArm64 = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitect
   [System.Runtime.InteropServices.Architecture]::Arm64
 $GoArch = if ($IsArm64) { 'arm64' } else { 'amd64' }
 
-# every request is a plain page or release download: no GitHub API, so no rate
-# limit and no token. the newest release is where the release page's "latest"
-# address redirects to
+# plain page and release downloads only: no GitHub API, so no rate limit and no token
 Write-Host "Fetching latest gitbin release: github.com/$GitbinRepo"
 $latest = Invoke-WebRequest -ErrorAction Stop -UseBasicParsing -Method Head -Uri "$Releases/latest"
 $resolved = if ($latest.BaseResponse.ResponseUri) { $latest.BaseResponse.ResponseUri } else { $latest.BaseResponse.RequestMessage.RequestUri }
@@ -33,8 +31,6 @@ try {
   Invoke-WebRequest -ErrorAction Stop -UseBasicParsing -Uri "$Releases/download/$Tag/$Asset" -OutFile "$tmp\$Asset"
   Invoke-WebRequest -ErrorAction Stop -UseBasicParsing -Uri "$Releases/download/$Tag/SHA256SUMS" -OutFile "$tmp\SHA256SUMS"
 
-  # the archive is checked against the release's own checksum manifest before
-  # anything in it is used
   $want = (Get-Content "$tmp\SHA256SUMS" | Where-Object { $_ -match " $([regex]::Escape($Asset))$" } | Select-Object -First 1) -split '\s+' | Select-Object -First 1
   $got = (Get-FileHash -Algorithm SHA256 "$tmp\$Asset").Hash.ToLower()
   if (-not $want -or $want.ToLower() -ne $got) {

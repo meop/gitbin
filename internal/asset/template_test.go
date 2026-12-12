@@ -11,7 +11,7 @@ import (
 	"github.com/meop/gitbin/internal/provider"
 )
 
-// host names of this system as an asset spells them, the first and the last spelling
+// the first and the last spelling of this system's os in asset names
 func hostOS() (first, last string) {
 	o, a := hostSpellings()
 	_ = a

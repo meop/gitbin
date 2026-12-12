@@ -18,8 +18,7 @@ func makeFontFile(t *testing.T, dir, name string) {
 	if err := os.WriteFile(path, []byte("fake font"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	// installed is more than the file on windows: the font is registered too.
-	// that needs a test home, which stands in for the registry there
+	// on windows the font is registered too, which needs a test home standing in for the registry
 	if err := registerFont(name, path); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +71,7 @@ func TestFontInstalled_SubdirKey(t *testing.T) {
 	withHome(t)
 	tmp := t.TempDir()
 	makeFontFile(t, tmp, "Hack-Regular.ttf")
-	// fontKey may include a leading subdir; only the base name is checked in fontsDir
+	// fontKey may include a leading subdir; only the base name is checked
 	if !fontInstalled("fonts/Hack-Regular.ttf", tmp) {
 		t.Error("expected true — only base name should be matched in fontsDir")
 	}
@@ -83,7 +82,6 @@ func TestStaleFontPaths_KeepsReinstalled(t *testing.T) {
 		"hack":  "Hack/Hack-Regular.ttf",
 		"hackb": "Hack/Hack-Bold.ttf",
 	}
-	// New version ships the same Regular file but drops Bold.
 	newPaths := []string{"Hack/Hack-Regular.ttf"}
 
 	stale := staleFontPaths(old, newPaths)
@@ -94,8 +92,7 @@ func TestStaleFontPaths_KeepsReinstalled(t *testing.T) {
 }
 
 func TestStaleFontPaths_MatchesByBaseName(t *testing.T) {
-	// Old and new paths differ by directory but share the base name; the file
-	// must be kept because the install step just wrote it.
+	// The paths share the base name, so the file the install just wrote must be kept.
 	old := map[string]string{"hack": "v2/Hack-Regular.ttf"}
 	newPaths := []string{"v3/Hack-Regular.ttf"}
 
@@ -150,8 +147,7 @@ func TestCleanOrphanedFonts_FontMissing(t *testing.T) {
 
 func TestCleanOrphanedFonts_Healthy(t *testing.T) {
 	home := withHome(t)
-	// the user font dir is the host's: under XDG_DATA_HOME on linux, and where
-	// the platform keeps them elsewhere
+	// the user font dir is the host's
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".xdg"))
 	fontsDir, err := userFontDir()
 	if err != nil {

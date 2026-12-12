@@ -15,12 +15,11 @@ import (
 
 // BinCandidate is a discovered executable inside an extracted package dir.
 type BinCandidate struct {
-	BinDir  string // relative to pkgDir, always slash-separated
+	BinDir  string // always slash-separated
 	BinName string
 }
 
-// Key returns the unique relative path for this candidate (BinDir/BinName, or just
-// BinName when root-level). Used as the manifest Bins map key.
+// Key is the candidate's manifest key: BinDir/BinName, or BinName at the root.
 func (c BinCandidate) Key() string {
 	if c.BinDir == "" {
 		return c.BinName
@@ -28,10 +27,8 @@ func (c BinCandidate) Key() string {
 	return c.BinDir + "/" + c.BinName
 }
 
-// FindBins returns every executable in pkgDir, checking root, bin/, and one level
-// of subdirs + their bin/. Shared libraries are excluded (see isBinaryFile).
-// Name-based ranking happens at selection time (see SelectBins / rankBins), so
-// suites whose binaries don't echo the package name are never dropped here.
+// FindBins returns every executable in pkgDir: root, bin/, and one level of subdirs and their bin/. Shared libraries
+// are excluded. Ranking is left to selection, so suites whose binaries don't echo the package name are never dropped.
 func FindBins(pkgDir string) []BinCandidate {
 	entries, err := os.ReadDir(pkgDir)
 	if err != nil {
@@ -73,12 +70,8 @@ func FindBins(pkgDir string) []BinCandidate {
 	return bins
 }
 
-// nameStem reduces a package name to its leading run of letters and digits,
-// stopping at the first separator (`.`, `-`, `_`, space, …) since those are
-// usually repo-name punctuation/version bits absent from the binary names:
-// "llama.cpp" → "llama" (matches llama-cli, llama-server, …), "ast-grep" → "ast",
-// "s5cmd" → "s5cmd". Lowercased; an empty stem (name starting with a separator)
-// disables ranking so all bins show.
+// nameStem stops at the first separator, which is usually repo-name punctuation absent from binary names ("llama.cpp"
+// is "llama"). An empty stem disables ranking.
 func nameStem(name string) string {
 	s := strings.ToLower(name)
 	for i, r := range s {
@@ -89,11 +82,8 @@ func nameStem(name string) string {
 	return s
 }
 
-// rankBins splits bins into those whose name is the package-name stem plus an
-// undelimited suffix (preferred — the short list: "uv" → uv, uvx) and the
-// rest (hidden behind "show more" — a delimiter after the stem, like
-// "llama-cli" under stem "llama", means a distinct sibling tool, not the same
-// binary). No pkgName (empty stem) disables ranking entirely.
+// A delimiter after the stem ("llama-cli" under "llama") means a distinct sibling tool, so only an undelimited suffix
+// ("uv" to uvx) is preferred.
 func rankBins(bins []BinCandidate, name string) (preferred, hidden []BinCandidate) {
 	stem := nameStem(name)
 	if stem == "" {
@@ -110,17 +100,13 @@ func rankBins(bins []BinCandidate, name string) (preferred, hidden []BinCandidat
 	return preferred, hidden
 }
 
-// PromptBinNames shows proposed shim names and lets the user rename them.
-// Conflicting entries (reserved by another package OR duplicate) are always renamed.
-// When conflicts exist, the user is also asked if they want to rename any additional entries.
+// PromptBinNames shows proposed shim names and lets the user rename them. Entries reserved by another package or
+// duplicated are always renamed.
 func PromptBinNames(binKeys, proposed []string, reserved map[string]string, label string) ([]string, error) {
 	return promptNameConflicts(binKeys, proposed, reserved, label, "bin name(s)", "bin conflicts — rename required:")
 }
 
-// promptNameConflicts is the shared rename-conflict engine used by PromptBinNames
-// and PromptFontNames. keys are displayed alongside proposed names for identification.
-// label, when non-empty, prefixes the header with the owning package so the prompt is
-// identifiable when it interrupts a tight progress stream.
+// label prefixes the header with the owning package, since the prompt can interrupt a progress stream.
 func promptNameConflicts(keys, proposed []string, reserved map[string]string, label, headerOK, headerConflict string) ([]string, error) {
 	result := make([]string, len(proposed))
 	copy(result, proposed)
@@ -262,16 +248,7 @@ type selectCandidate interface {
 	label() string
 }
 
-// selectItems is the font selection logic (bins use SelectBins, which adds a
-// preferred/"show more" split):
-//   - 0 candidates → nil, nil
-//   - 1 candidate → auto-select
-//   - Multiple → prompt with yay-style multi-select, or with nobody to ask an error naming them
-//
-// It is a *fresh* selection only — the caller decides whether a prior selection
-// can be carried over (sync does this by comparing the full discovered set against
-// what the manifest recorded). When the caller does call this, the user is always
-// asked, so no prior choice is ever reused silently.
+// selectItems is a fresh selection only: when it prompts, no prior choice is ever reused silently.
 func selectItems[C selectCandidate](candidates []C, label, noun string) ([]C, error) {
 	if len(candidates) == 0 {
 		return nil, nil
@@ -303,11 +280,8 @@ func selectItems[C selectCandidate](candidates []C, label, noun string) ([]C, er
 	})
 }
 
-// SelectBins picks which discovered bins to shim. Like asset selection, it shows
-// the bins whose name matches the package (rankBins preferred) up front and tucks
-// the rest behind a "show more" entry. 0 → none, 1 → auto-select, multiple →
-// prompt. This is a fresh selection only; carry-over of a prior selection is the
-// caller's decision (see sync), so whenever this prompts the user is truly asked.
+// SelectBins picks which discovered bins to shim, showing the rankBins preferred first and the rest behind "show more".
+// It is a fresh selection only.
 func SelectBins(candidates []BinCandidate, label string) ([]BinCandidate, error) {
 	if len(candidates) == 0 {
 		return nil, nil
@@ -324,8 +298,6 @@ func SelectBins(candidates []BinCandidate, label string) ([]BinCandidate, error)
 	})
 }
 
-// binItems formats bins as menu bodies: the filename, plus its path key in
-// brackets when the bin lives in a subdir (so duplicates are distinguishable).
 func binItems(bins []BinCandidate) []string {
 	items := make([]string, len(bins))
 	for i, b := range bins {
@@ -383,7 +355,6 @@ func pickBins(bins []BinCandidate, indices []int) ([]BinCandidate, error) {
 	return selected, nil
 }
 
-// parseMultiSelect parses yay-style input
 func parseMultiSelect(input string, max int) ([]int, error) {
 	if strings.TrimSpace(input) == "" {
 		all := make([]int, max)
@@ -441,7 +412,7 @@ func isBinaryFile(path string) bool {
 		}
 		return hasMachOMagic(path)
 	default:
-		// Shared objects are ELF too; exclude them so they aren't offered as bins.
+		// Shared objects are ELF too.
 		if strings.HasSuffix(lower, ".so") || strings.Contains(lower, ".so.") {
 			return false
 		}
@@ -490,7 +461,7 @@ func (c FontCandidate) Key() string {
 
 var fontSuffixes = []string{".ttf", ".otf", ".woff", ".woff2"}
 
-// FindFonts walks pkgDir and returns all font files found.
+// FindFonts returns all font files under pkgDir.
 func FindFonts(pkgDir string) []FontCandidate {
 	var matches []FontCandidate
 	_ = filepath.WalkDir(pkgDir, func(path string, d os.DirEntry, err error) error {
@@ -529,9 +500,8 @@ func DeriveFontName(filename string) string {
 	return strings.ToLower(strings.ReplaceAll(name, " ", "-"))
 }
 
-// PromptFontNames derives default names for selected font files, checks for conflicts
-// against reserved (other packages' font names), and lets the user rename as needed.
-// Returns {fontName → fontFilePath} and any error.
+// PromptFontNames derives names for the selected fonts and lets the user rename them, always renaming any reserved by
+// another package. It returns fontName to font file path.
 func PromptFontNames(selected []FontCandidate, reserved map[string]string, label string) (map[string]string, error) {
 	if len(selected) == 0 {
 		return nil, nil

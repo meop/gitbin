@@ -1,9 +1,6 @@
-// Package fakegh is a GitHub API a test stands up in place of the real one:
-// releases and their assets, repo contents and GraphQL, answered from what the
-// test puts in it. New points gitbin's API client at it for the rest of the test,
-// with a token it takes. Host gives a GitHub Enterprise host on the same
-// server, which takes no token unless its Token is set, as gitbin sends a host
-// only its own. Probe stands in for the hosts a provider probe asks.
+// Package fakegh is a GitHub API a test stands up in place of the real one. New points gitbin's API client at it with
+// a token it takes. Host gives a GitHub Enterprise host on the same server, which takes no token unless its Token is
+// set. Probe stands in for the hosts a provider probe asks.
 package fakegh
 
 import (
@@ -35,7 +32,7 @@ type Asset struct {
 	Digest string
 }
 
-// Release is one release of a repo, newest first in Server.Releases.
+// Release is one release of a repo.
 type Release struct {
 	Tag        string
 	Prerelease bool
@@ -51,38 +48,33 @@ type Server struct {
 	Releases map[string][]Release
 	// Latest is a repo's latest release tag where it is not its first stable one.
 	Latest map[string]string
-	// Tags are each repo's tags that have no release, beside those that do.
+	// Tags are each repo's tags that have no release.
 	Tags map[string][]string
 	// Files are each repo's files at its root, by name.
 	Files map[string]map[string][]byte
 	// GraphQL answers a POST to /graphql with a status and a body.
 	GraphQL func(query string) (int, string)
-	// Fail, when set, answers any request it returns a status above zero for,
-	// with that status and body, before anything else does.
+	// Fail, when it returns a status above zero, answers the request with that status and body first.
 	Fail func(r *http.Request) (int, string)
-	// FailHeaders are the headers a Fail answer carries, as a rate limit's are.
+	// FailHeaders are the headers a Fail answer carries.
 	FailHeaders http.Header
-	// Open lets a request with no token be answered, as GitHub does a public
-	// repo's REST. GraphQL is never open.
+	// Open answers a request with no token, as GitHub does a public repo's REST. GraphQL is never open.
 	Open bool
 	// Token is what an Enterprise host takes as its token; "" takes none.
 	Token string
-	// NotModified counts the requests answered 304 to an If-None-Match.
+	// NotModified counts the requests answered 304.
 	NotModified int
 	calls       []string
 	ids         map[int64]Asset
 	idOf        map[string]int64
 
-	// host is "" for github.com and a name for a GitHub Enterprise host
 	host  string
 	hosts map[string]*Server
-	// Auth is every Authorization header the server was sent. An Enterprise host
-	// with no Token takes none, so gitbin's token must never be one of them.
+	// Auth is every Authorization header the server was sent.
 	Auth []string
 }
 
-// New starts a fake GitHub for this test, and points gitbin at it with its
-// token in GH_TOKEN.
+// New starts a fake GitHub for this test and points gitbin at it, with its token in GH_TOKEN.
 func New(t *testing.T) *Server {
 	t.Helper()
 	s := &Server{Releases: map[string][]Release{}, Latest: map[string]string{}, Tags: map[string][]string{}, Files: map[string]map[string][]byte{}, ids: map[int64]Asset{}, idOf: map[string]int64{}}
@@ -105,8 +97,7 @@ func New(t *testing.T) *Server {
 	return s
 }
 
-// Host is the GitHub Enterprise host with this name, served from the same
-// server and kept apart: its own releases, calls and failures.
+// Host is the GitHub Enterprise host with this name, served from the same server and kept apart.
 func (s *Server) Host(name string) *Server {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -178,7 +169,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case s.host != "" && want == "" && auth != "":
-		// an Enterprise host with no token takes none: any that comes is one sent where it should not be
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"message": "a token was sent to " + s.host})
 		return
 	case auth != "" && auth != "Bearer "+want:
@@ -242,8 +232,6 @@ func (s *Server) serveContents(w http.ResponseWriter, r *http.Request, repo stri
 	_, _ = w.Write(data)
 }
 
-// serveMatchingTags answers git/matching-refs/tags/<prefix>: the refs of the
-// repo's tags, with and without releases, that start with prefix, by name
 func (s *Server) serveMatchingTags(w http.ResponseWriter, r *http.Request, repo, prefix string) {
 	prefix, _ = url.PathUnescape(prefix)
 	if len(s.Releases[repo]) == 0 && len(s.Tags[repo]) == 0 {
@@ -312,8 +300,6 @@ func (s *Server) serveReleases(w http.ResponseWriter, r *http.Request, repo stri
 	}
 }
 
-// render is a release as GitHub's REST API answers it, its assets given ids
-// a download can name
 func (s *Server) render(repo string, i int, rel Release) map[string]any {
 	assets := make([]map[string]any, len(rel.Assets))
 	for j, a := range rel.Assets {
@@ -332,8 +318,6 @@ func (s *Server) render(repo string, i int, rel Release) map[string]any {
 	return map[string]any{"tag_name": rel.Tag, "prerelease": rel.Prerelease, "draft": false, "assets": assets}
 }
 
-// writeTagged answers 200 with v and an ETag of it, or 304 to a request that
-// holds that ETag
 func (s *Server) writeTagged(w http.ResponseWriter, r *http.Request, v any) {
 	body, _ := json.Marshal(v)
 	sum := sha1.Sum(body)

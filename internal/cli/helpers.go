@@ -30,28 +30,22 @@ const msgAllUpToDate = "all packages are up to date"
 
 const msgGitbinUpToDate = "gitbin is up to date"
 
-// msgItself is why add, sync and remove fail a package named gitbin, each of
-// its own verb: it is never one of its own installed packages, wherever it
-// runs from. What leaves the install alone is not refused: info and download
-// only read gitbin's releases, and upgrade is the one command about gitbin.
+// gitbin is never one of its own installed packages. Commands that leave the install alone (info, download, upgrade)
+// do not refuse it.
 const msgItself = "cannot %s itself"
 
 var errSilent = errors.New("")
 
-// isItself says whether arg names gitbin, pinned or not.
 func isItself(arg string) bool { return pkgOf(arg) == binGitbin }
 
-// pkgOf is the package a name is of: "rg@15" is "rg"'s, which is what
-// ui.Failures ranks a failure by when it was typed without its pin.
+// ui.Failures ranks a failure by its package when typed without its pin.
 func pkgOf(name string) string {
 	pkg, _, _ := config.ParseVersionSuffix(name)
 	return pkg
 }
 
-// refuseItself fails gitbin as a package of op and returns what the closing
-// table is owed for it. Named beside other packages, that is a failed item
-// like any other, and the rest go on. Named alone, it is nothing: the line
-// just printed is the whole run, and a table under it would only say it again.
+// refuseItself returns the failures owed to the closing table: none when gitbin was named alone, since the line just
+// printed is the whole run.
 func refuseItself(op string, alone bool) []ui.Failure {
 	reason := fmt.Sprintf(msgItself, op)
 	ui.Fail("%s: %s", binGitbin, reason)
@@ -61,13 +55,9 @@ func refuseItself(op string, alone bool) []ui.Failure {
 	return []ui.Failure{{Name: binGitbin, Reason: reason}}
 }
 
-// msgCannotUpgradeItself is msgItself for upgrade, which is refused only of a
-// gitbin its installer did not place, and so says why: the path it runs from
-// is what says who does upgrade it.
+// upgrade is refused only for a gitbin its installer did not place; the path names who upgrades it.
 const msgCannotUpgradeItself = "%s: cannot upgrade itself, running from %s"
 
-// msgNoMatch is shown when a name filter was given but matched nothing installed,
-// to distinguish it from an empty install set ("no packages installed").
 const msgNoMatch = "no packages matched"
 
 type cmdInit struct {
@@ -75,8 +65,6 @@ type cmdInit struct {
 	manifest *config.Manifest
 	registry config.Registry
 	unlock   func()
-	// client is the release host client, routing each source to its provider;
-	// hosts is its answer to which provider a host speaks
 	client   provider.Provider
 	router   *provider.Router
 	hosts    *provider.Hosts
@@ -84,9 +72,6 @@ type cmdInit struct {
 	dirs     store.Dirs
 }
 
-// extractResult is the shared per-package output of a parallel download+extract
-// task: the single dir all chosen assets were overlaid into, plus the bins and
-// fonts discovered across that combined tree.
 type extractResult struct {
 	pkgDir     string
 	stageDir   string
@@ -218,9 +203,6 @@ func verifyDigest(digest, filePath string) error {
 	return nil
 }
 
-// verifyAssetDigest checks assetPath against digest unless skipHashCheck is
-// set or the release reported no digest — the shared guard extractOverlay and
-// download both apply before trusting a downloaded asset.
 func verifyAssetDigest(digest, assetPath string) error {
 	if skipHashCheck || digest == "" {
 		return nil
@@ -228,10 +210,7 @@ func verifyAssetDigest(digest, assetPath string) error {
 	return verifyDigest(digest, assetPath)
 }
 
-// withChecksums is chosens, which are assets of rel, with the SHA256 their host
-// publishes for each as its digest, for the check the install makes of what it
-// downloaded. An asset the host publishes none for stays as it was, and
-// installable. With the hash check skipped nothing is asked of the host.
+// An asset its host publishes no checksum for stays installable.
 func withChecksums(ctx context.Context, client provider.Provider, source string, rel provider.Release, chosens []provider.Asset) ([]provider.Asset, error) {
 	if skipHashCheck {
 		return chosens, nil
@@ -249,8 +228,7 @@ func withChecksums(ctx context.Context, client provider.Provider, source string,
 	return out, nil
 }
 
-// addForceFlag is the one way a shim replaces a file in the bin directory that gitbin did not stamp: add, sync and renew
-// all redo only gitbin's own work without it.
+// addForceFlag lets a shim replace a file in the bin directory that gitbin did not stamp.
 func addForceFlag(cmd *cobra.Command) {
 	cmd.Flags().BoolP("force", "f", false, "Replace a file in the bin directory that is not a gitbin shim")
 }
@@ -276,9 +254,6 @@ func printRateLimitSummary(checked, total, skipped int) {
 	ui.Warn("checked %d/%d packages (%d skipped due to rate limiting)", checked, total, skipped)
 }
 
-// appendEntryRows appends one row per bin or font in the package entry. prefix
-// provides the leading columns; type and target are appended for each entry.
-// target is the shim name (for bins) or user-given font name (for fonts).
 func appendEntryRows(rows [][]string, prefix []string, p config.PackageEntry) [][]string {
 	shimNames := make([]string, 0, len(p.Bin))
 	for s := range p.Bin {
@@ -299,16 +274,8 @@ func appendEntryRows(rows [][]string, prefix []string, p config.PackageEntry) []
 	return rows
 }
 
-// sameKeySetFold reports whether newKeys and oldKeys hold the same bin/font
-// keys once case is ignored, and if so returns an old→new casing map. Bin and
-// font paths are case-sensitive on disk, so even a casing-only rename between
-// releases must re-point the stored path at the new file — but it still
-// carries the prior selection over silently rather than reprompting, since
-// nothing the user chose actually changed. Used by sync to decide whether a
-// package's discovered bin/font set is unchanged since last install (carry
-// prior choices) or has changed (reprompt from scratch); a genuine difference
-// (name, extension, or membership) returns ok=false so the caller falls back
-// to a full reprompt.
+// sameKeySetFold returns an old-to-new casing map when the key sets match ignoring case. Paths are case-sensitive on
+// disk, so a casing-only rename must re-point the stored path, but carries the selection over without a reprompt.
 func sameKeySetFold(newKeys, oldKeys []string) (recase map[string]string, ok bool) {
 	if len(newKeys) != len(oldKeys) {
 		return nil, false
@@ -328,14 +295,8 @@ func sameKeySetFold(newKeys, oldKeys []string) (recase map[string]string, ok boo
 	return recase, true
 }
 
-// selectAndNameBins runs a fresh bin selection + naming pass, shared by add and by
-// sync when a package's discovered binary set has changed. It prompts for which
-// bins to shim (unless there is a single candidate), proposes shim names,
-// prompts for renames exactly as add does — a prior shim name is never reused
-// silently. It prints nothing of its own: add's table shows what was chosen,
-// and sync says what it linked. It returns the shimName→binKey map, the declined
-// bin keys (every discovered key not selected, for the manifest), and skip=true
-// when the user aborted the package.
+// selectAndNameBins never reuses a prior shim name silently. It returns the shimName-to-binKey map, the declined bin
+// keys, and skip when the user aborted the package.
 func selectAndNameBins(bins []asset.BinCandidate, manifestKey, pkgName string, pinned bool, reserved map[string]string) (bin map[string]string, declined []string, skip bool, err error) {
 	selected, selErr := asset.SelectBins(bins, pkgName)
 	if errors.Is(selErr, asset.ErrSkip) {
@@ -372,11 +333,7 @@ func selectAndNameBins(bins []asset.BinCandidate, manifestKey, pkgName string, p
 	return bin, declinedKeys(binKeys(bins), bin), false, nil
 }
 
-// selectAndNameFonts runs a fresh font selection + naming pass, shared by add and
-// by sync when a package's discovered font set has changed. Mirrors add's font
-// flow: select, derive names, resolve conflicts. Returns the fontName→fontPath
-// map, the declined font paths, and skip=true only when the user aborted a
-// conflict prompt — an empty selection is not a skip (the package carries no font).
+// An empty selection is not a skip; skip is only an aborted conflict prompt.
 func selectAndNameFonts(fonts []asset.FontCandidate, pkgName string, reserved map[string]string) (font map[string]string, declined []string, skip bool, err error) {
 	selected, selErr := asset.SelectFonts(fonts, pkgName)
 	if errors.Is(selErr, asset.ErrSkip) {
@@ -398,7 +355,6 @@ func selectAndNameFonts(fonts []asset.FontCandidate, pkgName string, reserved ma
 	return named, declinedKeys(fontKeys(fonts), named), false, nil
 }
 
-// sortedKeys returns m's keys sorted, for stable iteration/output order.
 func sortedKeys(m map[string]string) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -408,7 +364,6 @@ func sortedKeys(m map[string]string) []string {
 	return keys
 }
 
-// sortedValues returns m's values sorted, for stable iteration/output order.
 func sortedValues(m map[string]string) []string {
 	vals := make([]string, 0, len(m))
 	for _, v := range m {
@@ -434,8 +389,6 @@ func fontKeys(fonts []asset.FontCandidate) []string {
 	return keys
 }
 
-// declinedKeys returns the discovered keys that are not among the selected map's
-// values (binKey or fontPath), sorted for stable manifest output.
 func declinedKeys(discovered []string, selected map[string]string) []string {
 	chosen := make(map[string]bool, len(selected))
 	for _, k := range selected {
@@ -451,10 +404,8 @@ func declinedKeys(discovered []string, selected map[string]string) []string {
 	return declined
 }
 
-// assetDownload is one (package, asset) pair to fetch, flattened out of
-// whatever per-package chosen-asset lists the caller has, so that every asset
-// across every package competes for the same bounded worker pool instead of
-// each package getting its own nested pool.
+// assetDownload is flat so every asset of every package shares one bounded pool; nested per-package pools would
+// compound the bound.
 type assetDownload struct {
 	pkgIdx                int
 	source, tagName       string
@@ -462,30 +413,12 @@ type assetDownload struct {
 	asset                 provider.Asset
 }
 
-// downloadAsset prints the one "starting a fetch" line and performs the
-// download. It is the single place that pairing is defined, reused by every
-// DownloadAsset call site (this file's downloadAllAssets, download.go,
-// upgrade.go) so the message can't drift out of sync between them or end up
-// duplicated across two independently-maintained copies.
 func downloadAsset(ctx context.Context, client provider.Provider, source, tagName, assetName, dest, displayName string) error {
 	ui.Out("%s: asset fetching [%s]...", displayName, assetName)
 	return client.DownloadAsset(ctx, source, tagName, assetName, dest)
 }
 
-// downloadAllAssets downloads every not-yet-cached asset across all given
-// downloads through one flat pool bounded by numParallel. Concurrency
-// therefore stays close to numParallel regardless of how many packages are
-// involved or how many assets any single package selected — a pool-per-package
-// nested inside a pool-per-package would instead compound those bounds (e.g.
-// 5 packages x 3 assets each briefly running 15-wide). Results are keyed by
-// pkgIdx; a package with any failed asset gets one representative error (the
-// first, by the input order downloads was built in — parallel.Run preserves
-// input order in its results). An already-cached asset is silently skipped —
-// no "downloading" line for it is itself the signal nothing needed fetching,
-// and printing one anyway just buries the lines that do matter once most of
-// what's requested is already cached (the common case). The downloads are part
-// of the work they serve, so the lines that follow them run tight; a step that
-// does start after them asks for its own blank.
+// An already-cached asset is skipped without a line. A package with any failed asset gets its first error.
 func downloadAllAssets(ctx context.Context, client provider.Provider, downloads []assetDownload, numParallel int) map[int]error {
 	tasks := make([]parallel.Task[int], 0, len(downloads))
 	for _, d := range downloads {
@@ -510,10 +443,7 @@ func downloadAllAssets(ctx context.Context, client provider.Provider, downloads 
 	return errs
 }
 
-// extractOverlay overlays the downloaded assets into the version's stage dir,
-// in order ("last wins"), each without the one dir an archive may wrap itself
-// in, and discovers bins and fonts across the result. The caller places it at
-// versionDir and points pkgDir, the version file, at it.
+// extractOverlay overlays the assets in order (last wins), each without the one dir an archive may wrap itself in.
 func extractOverlay(dirs store.Dirs, extractKey, version, cacheDir, displayName string, chosens []provider.Asset) (extractResult, error) {
 	pkgDir, err := dirs.VersionFile(extractKey)
 	if err != nil {
@@ -567,8 +497,6 @@ func extractOverlay(dirs store.Dirs, extractKey, version, cacheDir, displayName 
 	}, nil
 }
 
-// unwrapped is dir's one entry when that is a directory, the wrapper an
-// archive names for its release, and otherwise dir.
 func unwrapped(dir string) string {
 	entries, err := os.ReadDir(dir)
 	if err == nil && len(entries) == 1 && entries[0].IsDir() {
@@ -577,8 +505,6 @@ func unwrapped(dir string) string {
 	return dir
 }
 
-// overlay moves src's entries into dst, merging a directory dst already has
-// and replacing anything else of the same name.
 func overlay(src, dst string) error {
 	entries, err := os.ReadDir(src)
 	if err != nil {
@@ -602,8 +528,7 @@ func overlay(src, dst string) error {
 	return nil
 }
 
-// assetNames returns the names of the chosen assets in order, used as the
-// manifest's ordered asset list (it records the overlay order for re-extraction).
+// The order is the overlay order, kept for re-extraction.
 func assetNames(chosens []provider.Asset) []string {
 	names := make([]string, len(chosens))
 	for i, c := range chosens {
@@ -612,9 +537,6 @@ func assetNames(chosens []provider.Asset) []string {
 	return names
 }
 
-// buildBatchItems constructs version-check batch items for non-fixed extracts,
-// resolving each package's source from sources and parsing any pin constraint,
-// with the registry's tag template and pointer for it as it has them now.
 func buildBatchItems(extracts map[string]config.PackageEntry, sources map[string]string, reg config.Registry) []provider.BatchItem {
 	items := make([]provider.BatchItem, 0, len(extracts))
 	for key, pkg := range extracts {
@@ -640,17 +562,12 @@ func buildBatchItems(extracts map[string]config.PackageEntry, sources map[string
 	return items
 }
 
-// pkgBaseName is the package a manifest key is of: "fzf" for "fzf@14".
 func pkgBaseName(key string) string {
 	name, _, _ := config.ParseVersionSuffix(key)
 	return name
 }
 
-// canonicalKey turns a typed "name" or "name@pin" into the manifest's own
-// spelling of it, resolving an alias (or a difference of case) to the name the
-// package is installed under and leaving the pin as typed. remove and sync both
-// act on what they are given, so they take a name whole — see
-// config.CanonicalName.
+// canonicalKey resolves an alias or difference of case to the installed name, leaving the pin as typed.
 func canonicalKey(arg string, manifest *config.Manifest, reg config.Registry) string {
 	base, pin, pinned := config.ParseVersionSuffix(arg)
 	base = config.CanonicalName(base, manifest, reg)
@@ -660,11 +577,7 @@ func canonicalKey(arg string, manifest *config.Manifest, reg config.Registry) st
 	return base
 }
 
-// filterExtracts returns the subset of extracts named by one of names: the full
-// manifest key (the name shown by list/outdated, e.g. "fzf@14") or its base name
-// ("fzf"), whole. With no names it returns extracts unchanged. This is the
-// acting commands' filter — sync updates exactly what it is told to — so a name
-// is expected to have been through canonicalKey first.
+// filterExtracts matches a full manifest key or its base name, whole: acting commands do exactly what they are told.
 func filterExtracts(extracts map[string]config.PackageEntry, names []string) map[string]config.PackageEntry {
 	if len(names) == 0 {
 		return extracts
@@ -683,12 +596,8 @@ func filterExtracts(extracts map[string]config.PackageEntry, names []string) map
 	return filtered
 }
 
-// findExtracts is the reading commands' filter, for list and outdated: an
-// installed package is kept when some term starts a word of its key or of an
-// alias the registry gives it (config.WordStartsWith), so "rip" and "ripgrep"
-// both list rg. With no terms it returns extracts unchanged, so those commands
-// list everything by default. Reading is wider than acting on purpose: this is
-// where a half remembered name becomes the one to hand remove or sync.
+// findExtracts keeps a package when some term starts a word of its key or an alias (config.WordStartsWith). Reading is
+// wider than acting on purpose.
 func findExtracts(extracts map[string]config.PackageEntry, terms []string, reg config.Registry) map[string]config.PackageEntry {
 	if len(terms) == 0 {
 		return extracts
@@ -706,12 +615,9 @@ func findExtracts(extracts map[string]config.PackageEntry, terms []string, reg c
 	return found
 }
 
-// assetVersion is the version the release's assets are named by: the tag they
-// hang off, which is not the release's own after a pointer hop
+// After a pointer hop, the assets are named by the tag they hang off, not the release's own.
 func assetVersion(rel provider.Release) string { return config.NormalizeVersion(rel.DownloadTag()) }
 
-// resolvePriorAsset is the one asset a stored name asks of the release's assets
-// at version
 func resolvePriorAsset(assets []provider.Asset, name, version string) (provider.Asset, bool) {
 	if !asset.HasPlaceholder(name) {
 		return asset.ResolveByHint(assets, name, version)
@@ -728,8 +634,6 @@ func resolvePriorAsset(assets []provider.Asset, name, version string) (provider.
 	return found[0], true
 }
 
-// templatizeBins is bin, shim name to bin key, with each key as the template the
-// manifest keeps (see asset.Templatize)
 func templatizeBins(bin map[string]string, version, pkgName string) map[string]string {
 	if bin == nil {
 		return nil
@@ -741,11 +645,7 @@ func templatizeBins(bin map[string]string, version, pkgName string) map[string]s
 	return out
 }
 
-// expandBinKeys are the package's bin keys and declined bin keys as they are
-// in a release at version, whose executables are found: a stored key is a
-// template, which is the one of found it names. A key with no placeholders, or
-// whose template names none or several of found, stays as it is, which leaves
-// the package's bins a different set from found.
+// A stored bin key is a template; a key whose template names none or several of found stays as it is.
 func expandBinKeys(pkg config.PackageEntry, found []string, version string) (bin map[string]string, declined []string) {
 	expand := func(key string) string {
 		if !asset.HasPlaceholder(key) {

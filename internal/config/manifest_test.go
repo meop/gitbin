@@ -75,7 +75,6 @@ func TestSaveAndLoadManifest(t *testing.T) {
 }
 
 func TestAllFonts_Overlay(t *testing.T) {
-	// Fonts discovered across the overlaid extract are tracked as one flat map.
 	p := PackageEntry{
 		Assets: []string{"Hack.zip", "FiraCode.zip"},
 		Font: map[string]string{
@@ -97,7 +96,6 @@ func TestAllFonts_Overlay(t *testing.T) {
 
 func TestMixed_BinAndFont(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
-	// A package whose overlay ships both an executable and a bundled font.
 	m := &Manifest{
 		Sources: map[string]string{"tool": "github.com/acme/tool"},
 		Extracts: map[string]PackageEntry{
@@ -192,10 +190,7 @@ func sameSet(a, b []string) bool {
 	return true
 }
 
-// TestDiscoveredBins is the crux of the subset-stability fix: the full set
-// discovered at install time is the selected bins (Bin values) plus the declined
-// ones, so sync can tell "user wanted a subset" apart from "the release grew new
-// binaries". The codex case — one shimmed bin, two declined helpers.
+// The discovered set is the selected bins plus the declined, so sync can tell a chosen subset from a release that grew.
 func TestDiscoveredBins(t *testing.T) {
 	p := PackageEntry{
 		Bin:         map[string]string{"codex": "codex-aarch64-pc-windows-msvc.exe"},
@@ -211,9 +206,7 @@ func TestDiscoveredBins(t *testing.T) {
 	}
 }
 
-// TestDiscoveredBins_Legacy: an entry written before declines were tracked has no
-// BinDeclined, so only the selected keys are known. Such a package gets reprompted
-// once on the next sync, then records its full set.
+// An entry with no BinDeclined knows only its selected keys.
 func TestDiscoveredBins_Legacy(t *testing.T) {
 	p := PackageEntry{Bin: map[string]string{"codex": "codex.exe"}}
 	if got := p.DiscoveredBins(); !sameSet(got, []string{"codex.exe"}) {
@@ -232,8 +225,6 @@ func TestDiscoveredFonts(t *testing.T) {
 	}
 }
 
-// TestDeclinedRoundTrip: the declined sets must survive a save/load so the next
-// sync can reconstruct the full discovered set.
 func TestDeclinedRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
 	m := &Manifest{

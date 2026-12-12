@@ -35,12 +35,8 @@ func newRegistryMatch(name string, entry config.RegistryEntry) registryMatch {
 	return registryMatch{name: name, aliases: entry.Aliases, source: entry.Source, descr: entry.Descr}
 }
 
-// registryFound is find's question, and the widest gitbin asks: the term starts a
-// word of the entry's name, of an alias, of its owner/repo, or of its
-// description (config.WordStartsWith). find is where a half remembered name —
-// or only what the tool does, or whose it is — becomes the name to type, so it
-// reads everything the registry says about an entry. The commands that act
-// never do: they take a name or an alias whole.
+// registryFound is the widest match gitbin makes: the term starts a word of the name, an alias, owner/repo or the
+// description. Commands that act take a name or alias whole.
 func registryFound(name string, entry config.RegistryEntry, term string) bool {
 	if config.WordStartsWith(name, term) ||
 		config.WordStartsWith(strings.TrimPrefix(entry.Source, "github.com/"), term) ||
@@ -57,7 +53,6 @@ func runFind(cmd *cobra.Command, args []string) error {
 	if cmd != nil && cmd.Context() != nil {
 		ctx = cmd.Context()
 	}
-	// a slashed name is looked up on the hosts
 	onHosts := slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/") })
 	ci, err := initCommand(ctx, cmdOptions{Manifest: true, Registry: true, GH: onHosts})
 	if err != nil {
@@ -120,10 +115,8 @@ func runFind(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// findPath is find for a slashed name, by the rules add resolves it with, and
-// listing instead of acting. The registry's matches are the answer when it has
-// any; otherwise every known host's is, as found, absent or failed, and nothing
-// is picked between them.
+// findPath lists rather than acts: the registry's matches when it has any, else every known host's result, with nothing
+// picked.
 func findPath(ctx context.Context, ci *cmdInit, term string) {
 	out, err := ci.resolver.Find(ctx, term)
 	if err != nil {
@@ -170,9 +163,7 @@ func findPath(ctx context.Context, ci *cmdInit, term string) {
 	ui.Table([]string{"host", "source", "result"}, rows, nil)
 }
 
-// printMatchTable renders the registry table, dropping the aliases and descr
-// columns entirely when no matched entry has one, rather than print a column of
-// blanks.
+// printMatchTable drops the aliases and descr columns when no match has one.
 func printMatchTable(matches []registryMatch) {
 	withAliases := slices.ContainsFunc(matches, func(m registryMatch) bool { return len(m.aliases) > 0 })
 	withDescr := slices.ContainsFunc(matches, func(m registryMatch) bool { return m.descr != "" })
@@ -198,7 +189,6 @@ func printMatchTable(matches []registryMatch) {
 	ui.Table(headers, rows, nil)
 }
 
-// matchNames are the names of matches, which are in name order, each once.
 func matchNames(matches []registryMatch) []string {
 	names := make([]string, len(matches))
 	for i, m := range matches {

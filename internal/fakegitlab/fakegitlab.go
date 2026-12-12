@@ -1,9 +1,5 @@
-// Package fakegitlab is a GitLab API a test stands up in place of the real one:
-// projects' releases, each with links to assets served from the same server,
-// answered from what the test puts in it. New points gitbin's GitLab provider at
-// it for the rest of the test; the server answers as gitlab.com, and Host gives
-// a self-managed instance on the same server, kept apart. A server takes the
-// requests of a public project with no token, and a token only as a Bearer.
+// Package fakegitlab is a GitLab API a test stands up in place of the real one. New answers as gitlab.com; Host gives
+// a self-managed instance on the same server, kept apart. A token is taken only as a Bearer.
 package fakegitlab
 
 import (
@@ -33,23 +29,21 @@ const Token = "fakegitlab-token"
 type Asset struct {
 	Name string
 	Body []byte
-	// Redirect, when set, is where a download of the asset is sent: another
-	// server, where the token must not follow.
+	// Redirect sends a download to another server, where the token must not follow.
 	Redirect string
-	// HTML makes a download answer a web page, as a private file's link does to
-	// a visitor with no access.
+	// HTML makes a download answer a web page, as a private file's link does to a visitor with no access.
 	HTML bool
 }
 
-// Link is a release link that is not one of the assets: its name, URL and type.
+// Link is a release link that is not one of the assets.
 type Link struct {
 	Name, URL, Type string
 }
 
-// Release is one release of a project, newest first in Server.Releases.
+// Release is one release of a project.
 type Release struct {
 	Tag string
-	// Upcoming is a release dated in the future, which GitLab flags upcoming_release.
+	// Upcoming is a release dated in the future.
 	Upcoming bool
 	Assets   []Asset
 	// Links are further links, which are not served.
@@ -63,20 +57,18 @@ type Server struct {
 	mu sync.Mutex
 	// Releases are each project's ("group/sub/project"), newest first.
 	Releases map[string][]Release
-	// Tags are each project's tags that have no release, beside those that do.
+	// Tags are each project's tags that have no release.
 	Tags map[string][]string
-	// Token is the token the server takes; Open lets a request with none be
-	// answered, as for a public project.
+	// Token is the token the server takes; Open answers a request with none, as for a public project.
 	Token string
 	Open  bool
-	// Fail, when set, answers any request it returns a status above zero for,
-	// with that status and body, before anything else does.
+	// Fail, when it returns a status above zero, answers the request with that status and body first.
 	Fail func(r *http.Request) (int, string)
-	// FailHeaders are the headers a Fail answer carries, as a rate limit's are.
+	// FailHeaders are the headers a Fail answer carries.
 	FailHeaders http.Header
 	// Headers are sent with every answer.
 	Headers http.Header
-	// NotModified counts the requests answered 304 to an If-None-Match.
+	// NotModified counts the requests answered 304.
 	NotModified int
 	// Auth is every Authorization header the server was sent.
 	Auth  []string
@@ -86,9 +78,7 @@ type Server struct {
 	hosts map[string]*Server
 }
 
-// New starts a fake GitLab for this test, as gitlab.com, and points gitbin's
-// GitLab provider at it. No token is set in the environment; the server takes
-// the token in Token and answers a request with none.
+// New starts a fake GitLab as gitlab.com for this test and points gitbin's GitLab provider at it.
 func New(t *testing.T) *Server {
 	t.Helper()
 	s := &Server{Releases: map[string][]Release{}, Tags: map[string][]string{}, Token: Token, Open: true}
@@ -106,8 +96,7 @@ func New(t *testing.T) *Server {
 	return s
 }
 
-// Host is the self-managed host with this name, served from the same server and
-// kept apart: its own releases, calls, token and failures.
+// Host is the self-managed host with this name, served from the same server and kept apart.
 func (s *Server) Host(name string) *Server {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -136,7 +125,6 @@ func (s *Server) AddRelease(project string, r Release) {
 	s.Releases[project] = append([]Release{r}, s.Releases[project]...)
 }
 
-// prefix is where this server's paths start in the one http server
 func (s *Server) prefix() string {
 	if s.host == "" {
 		return ""
@@ -232,8 +220,6 @@ func (s *Server) serveProject(w http.ResponseWriter, r *http.Request, project st
 	}
 }
 
-// serveTags answers repository/tags?search=^<prefix>: the project's tags, with
-// and without releases, whose name starts with the prefix, by name, paged
 func (s *Server) serveTags(w http.ResponseWriter, r *http.Request, project string) {
 	var names []string
 	for _, rel := range s.Releases[project] {
@@ -293,8 +279,7 @@ func (s *Server) serveDownload(w http.ResponseWriter, r *http.Request, project, 
 	notFound(w)
 }
 
-// render is a release as GitLab's API answers it: its assets are links to
-// downloads from this server, with no size and no digest.
+// GitLab's links have no size and no digest.
 func (s *Server) render(project string, rel Release) map[string]any {
 	links := []map[string]any{}
 	id := 1
@@ -318,8 +303,6 @@ func (s *Server) render(project string, rel Release) map[string]any {
 	}
 }
 
-// writeTagged answers 200 with v and an ETag of it, or 304 to a request that
-// holds that ETag
 func (s *Server) writeTagged(w http.ResponseWriter, r *http.Request, v any) {
 	body, _ := json.Marshal(v)
 	sum := sha1.Sum(body)

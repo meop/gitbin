@@ -14,7 +14,6 @@ import (
 	"github.com/meop/golie/ui"
 )
 
-// runAs has upgrade take path for the running binary.
 func runAs(t *testing.T, path string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte("gitbin"), 0755); err != nil {
@@ -25,8 +24,7 @@ func runAs(t *testing.T, path string) {
 	t.Cleanup(func() { self.Path = orig })
 }
 
-// runInstalled is runAs for the gitbin the install script leaves in the test
-// home's bin dir, the one copy upgrade replaces.
+// runInstalled is runAs for the copy in the test home's bin dir, the one upgrade replaces.
 func runInstalled(t *testing.T) {
 	t.Helper()
 	binDir, err := store.BinDir()
@@ -36,8 +34,6 @@ func runInstalled(t *testing.T) {
 	runAs(t, filepath.Join(binDir, exeName(binGitbin)))
 }
 
-// serveGitbinReleases stands up gitbin's release page with tag as its newest
-// release, and points upgrade at it.
 func serveGitbinReleases(t *testing.T, tag string) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,9 +49,7 @@ func serveGitbinReleases(t *testing.T, tag string) {
 	t.Cleanup(func() { self.ReleasesURL = orig })
 }
 
-// TestRunUpgrade_NeedsNoGH: upgrade is a plain download from gitbin's own
-// release page, so it works with no gh vendored and none on PATH — which is
-// exactly when a broken gitbin most needs to be able to replace itself.
+// upgrade needs no gh, which is when a broken gitbin most needs to replace itself.
 func TestRunUpgrade_NeedsNoGH(t *testing.T) {
 	withHome(t)
 	runInstalled(t)
@@ -85,11 +79,7 @@ func TestRunUpgrade_FailsWhenTheReleasePageCannotBeRead(t *testing.T) {
 	}
 }
 
-// TestRunUpgrade_OnlyGitbinIsAComponent is the regression test for the reported
-// bug: upgrade offered to move gh and wedge, gitbin's own vendored toolchain,
-// which means nothing to someone who typed `gitbin upgrade` to upgrade gitbin.
-// Both are pinned and synced at runtime instead, so neither may appear here —
-// not even as an up-to-date row.
+// gitbin's vendored toolchain is not an upgrade component, not even as an up-to-date row.
 func TestRunUpgrade_OnlyGitbinIsAComponent(t *testing.T) {
 	withHome(t)
 	runInstalled(t)
@@ -116,12 +106,8 @@ func TestRunUpgrade_OnlyGitbinIsAComponent(t *testing.T) {
 	}
 }
 
-// TestRunUpgrade_RefusesAGitbinItsInstallerDidNotPlace: a gitbin that runs from
-// anywhere but ~/.gitbin/bin was put there by something else — a package
-// manager, go install, a build — and replacing it in place would leave that
-// describing a binary it did not install. It is refused in one line, before
-// the release page is asked anything, and whether or not the install script's
-// own copy is also on the machine.
+// A gitbin running from anywhere but ~/.gitbin/bin was placed by something else, so upgrading it is refused before any
+// request.
 func TestRunUpgrade_RefusesAGitbinItsInstallerDidNotPlace(t *testing.T) {
 	for name, alsoInstalled := range map[string]bool{"alone": false, "beside an installed copy": true} {
 		t.Run(name, func(t *testing.T) {

@@ -22,8 +22,7 @@ type Settings struct {
 	SkipHashCheck   bool              `toml:"skip_hash_check"`
 }
 
-// Sources are the registry sources refresh fetches: the configured ones, or the
-// default's when none are.
+// Sources are the configured registry sources, or the default's when none are.
 func (s *Settings) Sources() []string {
 	if len(s.RegistrySources) == 0 {
 		return defaultSettings().RegistrySources
@@ -72,7 +71,6 @@ func LoadSettings() (*Settings, error) {
 	return s, nil
 }
 
-// warnOut is where a settings file's unknown keys are reported; a var for tests
 var warnOut io.Writer = os.Stderr
 
 var (
@@ -80,9 +78,7 @@ var (
 	warned   = map[string]bool{}
 )
 
-// warnUndecoded says once per run, on stderr, that path has keys gitbin does not
-// know, so a stale one (repo_sources, now registry_sources) is not silently
-// ignored. Nothing is read from them.
+// warnUndecoded warns once per run of keys gitbin does not know, so a stale one is not silently ignored.
 func warnUndecoded(path string, keys []toml.Key) {
 	warnedMu.Lock()
 	defer warnedMu.Unlock()

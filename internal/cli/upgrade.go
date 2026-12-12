@@ -16,16 +16,11 @@ import (
 	"github.com/meop/gitbin/internal/store"
 )
 
-// self is gitbin as its own release page publishes it. Everything upgrade asks
-// of GitHub is a plain page or release download, not the API, so gitbin can
-// upgrade itself without a token. The release's SHA256SUMS is checked against its signature by
-// the meop release key before its archive is. See golie's upgrade package.
+// Upgrade uses plain page and release downloads, not the API, so it needs no token. SHA256SUMS is checked against the
+// release key's signature before the archive is.
 var self = upgrade.Self{Name: binGitbin, ReleasesURL: "https://github.com/meop/gitbin/releases/", Key: sig.ReleaseKey}
 
-// installedSelf is self held to the one place gitbin upgrades itself from:
-// ~/.gitbin/bin, where its installer puts it. A gitbin that runs from anywhere
-// else — a package manager's, go install's, a build — is upgraded by what put
-// it there.
+// A gitbin running from anywhere but ~/.gitbin/bin is upgraded by whatever put it there.
 func installedSelf() (upgrade.Self, error) {
 	binDir, err := store.BinDir()
 	if err != nil {
@@ -46,12 +41,8 @@ func newUpgradeCmd() *cobra.Command {
 	}
 }
 
-// runUpgrade upgrades gitbin and nothing else. The tools gitbin vendors for its
-// own use (wedge's mallet) are deliberately not components here: they are
-// pinned and synced to that pin at runtime, so "upgrade" means exactly what a
-// user reading it expects — upgrade gitbin — rather than asking about internals
-// they never chose to install. The release's archive is always checked
-// against the release's own SHA256SUMS before the running binary is replaced.
+// runUpgrade upgrades gitbin and nothing else: its vendored tools are pinned and synced at runtime. The archive is
+// checked against the release's SHA256SUMS before the running binary is replaced.
 func runUpgrade(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	ci, err := initCommand(ctx, cmdOptions{Lock: true})
@@ -67,8 +58,7 @@ func runUpgrade(cmd *cobra.Command, args []string) error {
 		return errSilent
 	}
 
-	// asked first, and of nothing but the disk: a gitbin that will not be
-	// replaced has no use for which release is newest
+	// checked before any request: a gitbin that will not be replaced has no use for the newest release
 	self, err := installedSelf()
 	if err != nil {
 		return failed(err)

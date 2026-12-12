@@ -78,7 +78,7 @@ func TestRunBoundedConcurrency(t *testing.T) {
 
 func TestRunCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // cancel immediately
+	cancel()
 
 	tasks := make([]Task[any], 5)
 	for i := range tasks {
@@ -95,8 +95,7 @@ func TestRunCancellation(t *testing.T) {
 }
 
 func TestRunPreservesInputOrder(t *testing.T) {
-	// Stagger completion (later tasks finish first) to prove ordering is by
-	// input index, not completion order.
+	// Later tasks finish first, so ordering is shown to be by input index.
 	tasks := make([]Task[any], 8)
 	for i := range tasks {
 		tasks[i] = Task[any]{

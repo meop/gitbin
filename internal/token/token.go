@@ -1,11 +1,7 @@
-// Package token is where gitbin keeps and finds the token for each host. A token
-// is optional: public releases install without one, and a token lifts a host's
-// rate limits.
+// Package token keeps and finds the token for each host. A token is optional; it lifts a host's rate limits.
 //
-// A host's token is the first of its environment variables that is set, else
-// the file `gitbin auth login` kept for it in <state>/token/<host>, owner-only
-// and written by rename. Each variable names the hosts it is for, and no token
-// is ever tried on another host.
+// A host's token is the first of its environment variables that is set, else its owner-only file in
+// <state>/token/<host>. No token is ever tried on another host.
 package token
 
 import (
@@ -34,17 +30,12 @@ type Source struct {
 
 func (s Source) String() string { return s.Name }
 
-// FromEnv reports whether the token is an environment variable's, which gitbin
-// does not rewrite.
+// FromEnv reports whether the token is an environment variable's, which gitbin does not rewrite.
 func (s Source) FromEnv() bool { return s.Name != "" && !s.File }
 
-// EnvNames are the environment variables that hold host's token, first
-// taking precedence: github.com has GH_TOKEN then GITHUB_TOKEN, gitlab.com
-// GITLAB_TOKEN. GH_ENTERPRISE_TOKEN then GITHUB_ENTERPRISE_TOKEN are for the one
-// GitHub Enterprise host GH_HOST names, as gh scopes them, and no other: a
-// registry or a probe can say a host speaks GitHub's API, and a token must not
-// follow it there. Every other host, a self-managed GitLab included, has its
-// file only. A provider of "" is not known yet, and gets the names of either.
+// EnvNames are the environment variables holding host's token, first taking precedence. The Enterprise variables are
+// for GH_HOST's host alone, as gh scopes them: a registry or a probe can say a host speaks GitHub's API, and a token
+// must not follow it there. A provider of "" gets the names of either.
 func EnvNames(host, provider string) []string {
 	switch {
 	case host == "github.com":
@@ -83,8 +74,7 @@ func File(host string) (string, error) {
 	return filepath.Join(dir, host), nil
 }
 
-// Lookup is the token for host, a host of provider, and where it came from;
-// "" for both when there is none.
+// Lookup is the token for host and where it came from; "" for both when there is none.
 func Lookup(host, provider string) (string, Source) {
 	for _, name := range EnvNames(host, provider) {
 		if tok := strings.TrimSpace(os.Getenv(name)); tok != "" {
@@ -111,8 +101,7 @@ func FileToken(host string) (string, string) {
 	return strings.TrimSpace(string(data)), path
 }
 
-// Save keeps tok as host's token, readable by its owner alone, written by
-// rename so a reader never sees half of it. It gives the file's path.
+// Save keeps tok as host's owner-only token, written by rename so a reader never sees half of it, and returns the path.
 func Save(host, tok string) (string, error) {
 	path, err := File(host)
 	if err != nil {

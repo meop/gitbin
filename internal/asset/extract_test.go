@@ -51,7 +51,6 @@ func TestSafeJoin_AcceptsValid(t *testing.T) {
 	}
 }
 
-// writeTarEntries writes path→content files as tar entries to tw.
 func writeTarEntries(t *testing.T, tw *tar.Writer, files map[string]string) {
 	t.Helper()
 	for path, content := range files {
@@ -64,7 +63,7 @@ func writeTarEntries(t *testing.T, tw *tar.Writer, files map[string]string) {
 	}
 }
 
-// writeTarGz creates srcDir/name as a .tar.gz holding the given path→content files.
+// writeTarGz creates srcDir/name as a .tar.gz holding path-to-content files.
 func writeTarGz(t *testing.T, srcDir, name string, files map[string]string) {
 	t.Helper()
 	f, err := os.Create(filepath.Join(srcDir, name))
@@ -81,10 +80,7 @@ func writeTarGz(t *testing.T, srcDir, name string, files map[string]string) {
 	}
 }
 
-// TestClassify covers gitbin's own suffix→(codec, isTar) decision — including
-// the alias/canonical pairs (tgz vs tar.gz, etc.) — without needing any real
-// compressed bytes. Whether a given codec's library actually decodes
-// correctly is that library's own concern, not gitbin's to re-verify.
+// Whether a codec's library decodes correctly is that library's concern.
 func TestClassify(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -161,8 +157,6 @@ func TestExtractPackage_BareTarRoundTrip(t *testing.T) {
 	}
 }
 
-// TestExtractPackage_BareBinary covers an asset that isn't an archive at
-// all — shfmt and jq ship these for real (checked against the actual releases).
 func TestExtractPackage_BareBinary(t *testing.T) {
 	src := t.TempDir()
 	dest := t.TempDir()
@@ -183,10 +177,7 @@ func TestExtractPackage_BareBinary(t *testing.T) {
 	}
 }
 
-// TestExtractPackage_UnrecognizedSuffixCopiedRaw covers suffixes classify
-// doesn't recognize (including formats gitbin has no decoder for, like legacy
-// Unix "compress" or lzip): same as a genuinely bare binary, the bytes are
-// copied through unchanged rather than guessed at or rejected here.
+// Suffixes classify doesn't recognize, including formats with no decoder, are copied through unchanged.
 func TestExtractPackage_UnrecognizedSuffixCopiedRaw(t *testing.T) {
 	for _, name := range []string{"tool-linux-amd64.Z", "tool-linux-amd64.lz"} {
 		src := t.TempDir()
@@ -207,10 +198,6 @@ func TestExtractPackage_UnrecognizedSuffixCopiedRaw(t *testing.T) {
 	}
 }
 
-// TestExtractPackage_OverlayLastWins documents the multi-asset overlay guarantee:
-// extracting several assets into one dir in order merges their trees, and a later
-// asset overwrites a colliding path ("last wins"), while non-colliding files from
-// each asset coexist.
 func TestExtractPackage_OverlayLastWins(t *testing.T) {
 	src := t.TempDir()
 	dest := filepath.Join(t.TempDir(), "overlay")
@@ -279,13 +266,8 @@ func TestExtractPackage_TarSlipRejected(t *testing.T) {
 	}
 }
 
-// fakeEntry and its adapt closure stand in for *zip.File/*sevenzip.File in
-// the tests below — extractArchive is generic over the entry type, so the
-// shared logic it and extractContainerEntry do (path safety, dir creation,
-// content streaming, closing) can be verified without a real zip or 7z file
-// at all. The per-library adapters themselves are a single trivial, type-checked
-// struct literal each (see extractZipPackage/extract7zPackage) and aren't
-// separately tested.
+// fakeEntry stands in for *zip.File and *sevenzip.File, so extractArchive's shared logic is tested without a real
+// archive.
 type fakeEntry struct {
 	name    string
 	isDir   bool
@@ -348,10 +330,7 @@ func TestExtractArchive_ClosesCloser(t *testing.T) {
 	}
 }
 
-// TestZipEntry/TestSevenZipEntry cover the one bit of real-library glue
-// zip/7z each still need: no real archive is built or read — *zip.File and
-// *sevenzip.File are plain structs, so a FileHeader with just the fields we
-// care about set is enough to call the adapter directly.
+// *zip.File and *sevenzip.File are plain structs, so an adapter can be called without a real archive.
 func TestZipEntry(t *testing.T) {
 	fh := zip.FileHeader{Name: "bin/tool"}
 	fh.SetMode(0644)
@@ -384,8 +363,7 @@ func TestSevenZipEntry(t *testing.T) {
 }
 
 func TestSevenZipEntry_Dir(t *testing.T) {
-	// 0x10 is sevenzip's internal MSDOS "directory" attribute bit (not
-	// exported by the library; confirmed by reading its source).
+	// 0x10 is sevenzip's MSDOS directory attribute bit, which it does not export.
 	fh := sevenzip.FileHeader{Name: "sub/", Attributes: 0x10}
 	e := sevenZipEntry(&sevenzip.File{FileHeader: fh})
 	if !e.dir {
@@ -393,8 +371,6 @@ func TestSevenZipEntry_Dir(t *testing.T) {
 	}
 }
 
-// writeTarGzSymlink creates srcDir/name as a .tar.gz holding a single symlink
-// entry named linkName pointing at target.
 func writeTarGzSymlink(t *testing.T, srcDir, name, linkName, target string) {
 	t.Helper()
 	f, err := os.Create(filepath.Join(srcDir, name))
@@ -413,11 +389,7 @@ func writeTarGzSymlink(t *testing.T, srcDir, name, linkName, target string) {
 	}
 }
 
-// TestExtractPackage_TarSymlinkAbsoluteTargetRejected is the regression test
-// for a real gap: safeJoin only validated a symlink entry's own path, never
-// where it points. An absolute Linkname let a crafted tarball plant a symlink
-// pointing anywhere on disk (e.g. the user's ~/.bashrc); anything that later
-// wrote through that symlink name would land outside the extract dir entirely.
+// An absolute Linkname must not plant a symlink pointing anywhere on disk.
 func TestExtractPackage_TarSymlinkAbsoluteTargetRejected(t *testing.T) {
 	dest := t.TempDir()
 	writeTarGzSymlink(t, dest, "evil.tar.gz", "evil-link", filepath.Join(dest, "outside-target"))
@@ -428,9 +400,6 @@ func TestExtractPackage_TarSymlinkAbsoluteTargetRejected(t *testing.T) {
 	}
 }
 
-// TestExtractPackage_TarSymlinkRelativeEscapeRejected covers the relative-path
-// variant: a Linkname using ".." to climb out of the extract dir even though
-// the symlink's own name is safely inside it.
 func TestExtractPackage_TarSymlinkRelativeEscapeRejected(t *testing.T) {
 	dest := t.TempDir()
 	writeTarGzSymlink(t, dest, "evil.tar.gz", "sub/evil-link", "../../../escaped")
@@ -441,10 +410,6 @@ func TestExtractPackage_TarSymlinkRelativeEscapeRejected(t *testing.T) {
 	}
 }
 
-// TestExtractPackage_TarSymlinkWithinDirAllowed confirms the fix isn't
-// over-broad: a normal relative symlink that stays inside the extract dir
-// (e.g. "libfoo.so -> libfoo.so.1", a common pattern in release tarballs)
-// still extracts successfully.
 func TestExtractPackage_TarSymlinkWithinDirAllowed(t *testing.T) {
 	dest := t.TempDir()
 	out := filepath.Join(dest, "out")

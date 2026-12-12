@@ -13,8 +13,7 @@ import (
 	"github.com/meop/gitbin/internal/provider"
 )
 
-// stubProvider is a Provider that answers nothing; a test embeds it and
-// overrides what it asks.
+// stubProvider answers nothing; a test embeds it and overrides what it asks.
 type stubProvider struct{}
 
 func (stubProvider) GetLatestRelease(context.Context, string, provider.Spec) (provider.Release, error) {
@@ -49,8 +48,7 @@ func (stubProvider) BatchLatestVersions(_ context.Context, items []provider.Batc
 	return out
 }
 
-// named answers every lookup with its own name as the tag, so a test reads
-// which provider a call went to
+// named answers every lookup with its own name as the tag.
 type named struct {
 	stubProvider
 	name string

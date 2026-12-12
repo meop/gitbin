@@ -10,9 +10,6 @@ import (
 	"github.com/meop/golie/ui"
 )
 
-// TestRunOutdated_ShowsUriTypeAndTarget guards outdated's table columns
-// (see list_test.go's TestRunList_ShowsUriTypeAndTarget for why asset/
-// artifact were dropped) — name/version/update/pin/source/type/target.
 func TestRunOutdated_ShowsUriTypeAndTarget(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})

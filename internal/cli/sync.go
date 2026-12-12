@@ -33,9 +33,8 @@ func newSyncCmd() *cobra.Command {
 	return cmd
 }
 
-// renew is sync aimed at the release each package already has rather than the latest: the same downloads, extracts
-// and shims, with the choices made at add carried over, so a package comes back as a fresh copy of itself. a pin holds
-// back a sync, not a renew, so a fixed package is renewed too
+// renew is sync aimed at the release each package already has, with the choices made at add carried over. a pin holds
+// back a sync, not a renew
 func newRenewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "renew [name...]",
@@ -50,8 +49,6 @@ func newRenewCmd() *cobra.Command {
 	return cmd
 }
 
-// allTargets is every package a bare sync or renew acts on: a fixed pin holds a package back from a sync, never from a
-// renew, which only puts back what is already there
 func allTargets(extracts map[string]config.PackageEntry, renew bool) map[string]config.PackageEntry {
 	targets := map[string]config.PackageEntry{}
 	for k, p := range extracts {
@@ -122,7 +119,6 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 
 	var batchResults []provider.BatchResult
 	if renew {
-		// the release to fetch is the one each package has
 		for key, p := range targets {
 			batchResults = append(batchResults, provider.BatchResult{Key: key, LatestTag: p.Tag})
 		}
@@ -143,9 +139,7 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 		extractResult
 	}
 
-	// Phase 1: determine what is outdated. This needs only the batched version
-	// check — no release fetch, no asset prompts — so the gate table and its
-	// confirm come before any of that work is spent. The user can bail here.
+	// Phase 1 needs only the batched version check, so the gate and its confirm come before any release fetch or prompt.
 	type outdatedPkg struct {
 		key       string
 		source    string
@@ -213,13 +207,8 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 		}
 	}
 
-	// Phase 2: after the user opts in, fetch each release and resolve its
-	// asset(s). Resolution is all-or-nothing: if every stored asset maps to a
-	// unique, distinct asset in the new release the choices carry over silently;
-	// the moment the mapping breaks down (an asset renamed, split, gone, or now
-	// ambiguous) the prior selection can't be trusted, so we discard it and fall
-	// back to add's fresh multi-select over the whole candidate list. A skipped
-	// package drops out here and simply never reaches the final table.
+	// Phase 2: if every stored asset maps to a unique, distinct asset in the new release the choices carry over; otherwise
+	// the prior selection can't be trusted and the whole candidate list is prompted afresh.
 	var ready []syncJob
 	for _, o := range outdated {
 		ui.StepEnd()
@@ -230,9 +219,7 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 			failedItems = append(failedItems, ui.Failure{Name: o.key, Reason: err.Error()})
 			continue
 		}
-		// The hint match keys off the version embedded in asset filenames, which
-		// belongs to the tag the assets hang off — not the tag being installed,
-		// once a pointer hop has separated the two.
+		// The version in asset filenames is the tag the assets hang off, not the one being installed after a pointer hop.
 		chosens, clean := resolvePriorAssets(rel.Assets, o.pkg.Assets, assetVersion(rel))
 		if !clean {
 			pkgName, _, _ := config.ParseVersionSuffix(o.key)
@@ -276,9 +263,6 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 		return nil
 	}
 
-	// Flatten every package's chosen assets into one list so all of them compete
-	// for a single numParallel-wide pool, rather than nesting a pool per package
-	// inside the per-package pool below.
 	var downloads []assetDownload
 	cacheDirs := make([]string, len(ready))
 	for i, r := range ready {
@@ -335,10 +319,8 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 		tr := res.Value
 		newVer := config.NormalizeVersion(tr.r.release.TagName)
 
-		// Everything this package mutates from here on is journalled against
-		// the version it is coming from, so a failure anywhere below can put
-		// ~/.gitbin back the way it was and leave the manifest entry — the only
-		// commit point — untouched for the next run to retry.
+		// Journalled against the version it comes from, so a failure below can restore ~/.gitbin and leave the manifest entry,
+		// the only commit point, for the next run to retry.
 		jrn := &journal{}
 		keyDir := filepath.Dir(tr.pkgDir)
 		oldPkgDir := oldRoot(keyDir)
@@ -366,17 +348,8 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 		var newBin, newFont map[string]string
 		var newBinDeclined, newFontDeclined []string
 
-		// Decide carry-vs-reprompt by comparing the *full* set of bins discovered
-		// this release against the full set discovered at install time (selected +
-		// declined, from the manifest), tolerating a casing-only rename
-		// (sameKeySetFold) the same way fonts do. Identical (aside from case) → the
-		// package's layout is unchanged, so the prior selection and shim names
-		// carry over silently (nothing the user chose has changed; we only
-		// re-point shims at the new version, recasing the stored path when the
-		// release re-cased a file). Any other difference → the layout changed, so
-		// the package is reprompted from scratch via the same fresh flow add uses
-		// — including the rename prompt. No prior shim name is ever reused
-		// silently once we reprompt.
+		// Carry the prior selection only when the full discovered bin set (selected + declined) is unchanged but for case;
+		// otherwise reprompt from scratch, rename prompt included.
 		if len(tr.bins) > 0 {
 			pkgBase, _, pinned := config.ParseVersionSuffix(tr.r.key)
 			found := binKeys(tr.bins)
@@ -409,10 +382,7 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 				}
 			}
 		}
-		// Sync shims to newBin whenever the package had or gains any bins — not
-		// just when len(tr.bins) > 0 above, since a release can drop every bin a
-		// package used to have (newBin then stays empty) and the old shims still
-		// need removing.
+		// A release can drop every bin, and the old shims still need removing.
 		if !pkgFailed && (len(tr.r.pkg.Bin) > 0 || len(newBin) > 0) {
 			installedBin, binErrs := syncBinShims(jrn, tr.pkgDir, tr.r.pkg.Bin, newBin, force)
 			newBin = installedBin
@@ -426,10 +396,6 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 			}
 		}
 
-		// Fonts follow the same carry-vs-reprompt rule against the full discovered
-		// font set, including bin's tolerance for a casing-only rename
-		// (sameKeySetFold) — no reprompt is warranted just because a release
-		// re-cased a file.
 		if !pkgFailed && len(tr.fonts) > 0 {
 			pkgBase, _, _ := config.ParseVersionSuffix(tr.r.key)
 			prev := tr.r.pkg.DiscoveredFonts()
@@ -462,9 +428,7 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 				}
 			}
 		}
-		// Sync installed fonts to newFont whenever the package had or gains any
-		// fonts — mirrors the bin handling above: a release can drop every font a
-		// package used to have, and the old ones still need uninstalling.
+		// A release can drop every font, and the old ones still need uninstalling.
 		if !pkgFailed && (len(tr.r.pkg.Font) > 0 || len(newFont) > 0) {
 			installedFont, fontErrs, err := syncPkgFonts(jrn, placed, oldPkgDir, tr.r.pkg.Font, newFont)
 			newFont = installedFont
@@ -486,9 +450,6 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 			}
 		}
 
-		// A package that failed anywhere above is put back the way it was and
-		// its manifest entry left alone, so it still describes what is on disk
-		// and the next run retries the update rather than believing it done.
 		if pkgFailed {
 			if failReason != "" {
 				failedItems = append(failedItems, ui.Failure{Name: res.Name, Reason: failReason})
@@ -496,8 +457,6 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 			rollbackPkg(jrn, res.Name)
 			continue
 		}
-		// What the package now links, by the names it is used by: sync shows
-		// no table of it the way add does.
 		for _, shimName := range sortedKeys(newBin) {
 			ui.Out("%s: bin found [%s]", res.Name, shimName)
 		}
@@ -540,16 +499,13 @@ func runSync(cmd *cobra.Command, args []string, renew bool) error {
 	return nil
 }
 
-// shimSyncErr is one shim-create failure from syncBinShims, naming the shim
-// that failed.
 type shimSyncErr struct {
 	name string
 	err  error
 }
 
-// syncBinShims returns only the shims actually confirmed created, so a caller never records a failed one as installed.
-// Every shim it touches is journalled first, so the caller can put the package's shims back if any later step fails.
-// force lets a shim replace a file gitbin did not stamp.
+// syncBinShims returns only the shims confirmed created. Every shim is journalled first. force lets a shim replace a
+// file gitbin did not stamp.
 func syncBinShims(jrn *journal, pkgDir string, oldBin, newBin map[string]string, force bool) (installedBin map[string]string, errs []shimSyncErr) {
 	for shimName := range oldBin {
 		if _, keep := newBin[shimName]; keep {
@@ -565,9 +521,7 @@ func syncBinShims(jrn *journal, pkgDir string, oldBin, newBin map[string]string,
 	installedBin = make(map[string]string, len(newBin))
 	for shimName, binKey := range newBin {
 		binDir, binName := parseBinPath(binKey)
-		// Journalled before the create, not after: on Windows Create removes the
-		// existing shim to free the path, so even a create that fails can have
-		// destroyed the shim it was replacing.
+		// Journalled before the create: on Windows Create removes the existing shim first, so a failed create can destroy it.
 		jrn.Did("shim "+shimName, shimUndo(shimName))
 		if err := shim.Create(shimName, binName, pkgDir, binDir, force); err != nil {
 			errs = append(errs, shimSyncErr{shimName, err})
@@ -578,24 +532,19 @@ func syncBinShims(jrn *journal, pkgDir string, oldBin, newBin map[string]string,
 	return installedBin, errs
 }
 
-// rollbackPkg undoes everything a failed package mutated, reporting whatever
-// could not be undone. Its manifest entry is never touched, so it still
-// describes the state rolled back to and the next run retries from there.
+// The manifest entry is never touched, so the next run retries from the restored state.
 func rollbackPkg(jrn *journal, name string) {
 	for _, err := range jrn.Rollback() {
 		ui.Warn("%s: could not roll back: %v", name, err)
 	}
 }
 
-// fontSyncErr is one font-install failure from syncPkgFonts, naming the font
-// that failed.
 type fontSyncErr struct {
 	name string
 	err  error
 }
 
-// syncPkgFonts returns only the fonts actually confirmed installed, so a caller never records a failed one as installed.
-// It journals each font it touches against oldPkgDir the same way syncBinShims journals shims.
+// syncPkgFonts returns only the fonts confirmed installed, journalling each against oldPkgDir.
 func syncPkgFonts(jrn *journal, pkgDir, oldPkgDir string, oldFont, newFont map[string]string) (installedFont map[string]string, errs []fontSyncErr, err error) {
 	if len(oldFont) == 0 && len(newFont) == 0 {
 		return nil, nil, nil
@@ -607,9 +556,7 @@ func syncPkgFonts(jrn *journal, pkgDir, oldPkgDir string, oldFont, newFont map[s
 	installedFont = make(map[string]string, len(newFont))
 	for fontName, fontPath := range newFont {
 		srcPath := filepath.Join(pkgDir, filepath.FromSlash(fontPath))
-		// Journalled before the install for the same reason shims are: installFont
-		// clears the destination first, so a failed install can leave the old font
-		// already gone.
+		// Journalled before the install: installFont clears the destination first.
 		jrn.Did("font "+fontName, fontUndo(fontPath, oldFont[fontName], oldPkgDir, fontsDir))
 		if installErr := installFont(srcPath, fontsDir); installErr != nil {
 			errs = append(errs, fontSyncErr{fontName, installErr})
@@ -627,18 +574,9 @@ func syncPkgFonts(jrn *journal, pkgDir, oldPkgDir string, oldFont, newFont map[s
 	return installedFont, errs, nil
 }
 
-// resolvePriorAssets maps a package's previously selected assets onto the new
-// release. A stored name is a template (see asset.Templatize), which names the
-// asset by the new version and this host; one with no placeholders, as an older
-// manifest has, is found by hint (see asset.ResolveByHint), allowing at most a
-// version bump in the differing token — and only when that bump lands on
-// newVersion, the release actually being resolved. It returns (chosens, true)
-// only when every stored asset still resolves to a single, distinct asset,
-// preserving the prior selection's count and identity. Anything else — an asset
-// renamed, gone, now ambiguous, bumped to some other version, or two stored
-// assets collapsing onto one — yields (nil, false) so the caller re-prompts the
-// whole package from scratch rather than silently carrying over a half-matched
-// (or scoring-guessed) set.
+// resolvePriorAssets maps previously selected assets onto the new release. A stored name is a template (asset.Templatize);
+// one without placeholders is found by hint, allowing only a bump to newVersion. Unless every stored asset resolves to a
+// single, distinct asset it returns false, and the package is prompted afresh.
 func resolvePriorAssets(assets []provider.Asset, oldNames []string, newVersion string) ([]provider.Asset, bool) {
 	if len(oldNames) == 0 {
 		return nil, false

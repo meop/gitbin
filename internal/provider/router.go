@@ -8,8 +8,7 @@ import (
 	"github.com/meop/gitbin/internal/config"
 )
 
-// Router is the Provider the commands use: it sends each call to the provider
-// its source's host speaks, which Hosts says.
+// Router is the Provider the commands use: it sends each call to the provider its source's host speaks.
 type Router struct {
 	Hosts *Hosts
 	// Impl is the provider for each provider name.
@@ -30,8 +29,7 @@ func (r *Router) For(ctx context.Context, source string) (Provider, error) {
 	return r.ForHost(ctx, host, path)
 }
 
-// ForHost is the provider host speaks, probing it for the project at path when
-// it is not a known host.
+// ForHost is the provider host speaks, probing it for the project at path when it is not known.
 func (r *Router) ForHost(ctx context.Context, host, path string) (Provider, error) {
 	name, err := r.Hosts.Provider(ctx, host, path)
 	if err != nil {
@@ -84,10 +82,8 @@ func (r *Router) Checksums(ctx context.Context, source string, rel Release, asse
 	return p.Checksums(ctx, source, rel, assets)
 }
 
-// Login is the login tok belongs to on host, whichever provider it speaks. The
-// provider host is known to speak is used; for a host not yet known, the host's
-// APIs are asked for the token's user, which tells the provider too. It gives
-// the provider's name with the login.
+// Login is the login tok belongs to on host, and the provider's name. A host not yet known is asked for the token's
+// user, which tells the provider too.
 func (r *Router) Login(ctx context.Context, host, tok string) (prov, login string, err error) {
 	if err := ValidHost(host); err != nil {
 		return "", "", err
@@ -106,7 +102,7 @@ func (r *Router) Login(ctx context.Context, host, tok string) (prov, login strin
 	return prov, login, nil
 }
 
-// User is the login tok belongs to on host, as the provider host speaks gives it.
+// User is the login tok belongs to on host.
 func (r *Router) User(ctx context.Context, host, tok string) (string, error) {
 	_, login, err := r.Login(ctx, host, tok)
 	return login, err
@@ -121,9 +117,8 @@ func (r *Router) userOn(ctx context.Context, prov, host, tok string) (string, st
 	return prov, login, err
 }
 
-// BatchLatestVersions hands each provider the items of its hosts, in one batch
-// each, and gives the results back in the order of items. An item whose host no
-// provider answers for carries that as its error.
+// BatchLatestVersions hands each provider its hosts' items in one batch, and returns results in the order of items. An
+// item whose host no provider answers for carries that as its error.
 func (r *Router) BatchLatestVersions(ctx context.Context, items []BatchItem, cacheTTL string) []BatchResult {
 	results := make([]BatchResult, len(items))
 	groups := map[Provider][]int{}

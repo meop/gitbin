@@ -38,9 +38,7 @@ source = "github.com/junegunn/fzf"
 descr = "Command-line fuzzy finder."
 `
 
-// find is the wide one: a term that starts a word of a name, an alias, an
-// owner/repo or a description finds the entry, and the table shows the aliases
-// so the names add will take are all in view.
+// find matches a term starting a word of a name, alias, owner/repo or description, and shows the aliases.
 func TestRunFind_WordStart(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})
@@ -67,7 +65,7 @@ func TestRunFind_WordStart(t *testing.T) {
 			t.Errorf("find %q should show the aliases column:\n%s", term, out)
 		}
 	}
-	// the end of a word is not its start, and with nobody to ask there is no deeper search
+	// the end of a word is not its start
 	for _, term := range []string{"grep", "finder.x", "zf"} {
 		out := find(term)
 		if !strings.Contains(out, "no registry packages matching") {
@@ -76,8 +74,7 @@ func TestRunFind_WordStart(t *testing.T) {
 	}
 }
 
-// remove acts, so it takes a name whole: the key, or an alias of it, and never
-// the start of either.
+// remove takes a name or alias whole, never the start of either.
 func TestRunRemove_ByAlias(t *testing.T) {
 	withHome(t)
 	setYes(true)
@@ -114,7 +111,7 @@ func TestRunRemove_ByAlias(t *testing.T) {
 	}
 }
 
-// list reads, so the start of a word of an alias is enough to show a package.
+// list reads, so the start of a word of an alias is enough.
 func TestRunList_ByAliasWordStart(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})

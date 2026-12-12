@@ -1,12 +1,8 @@
-// Package ghapi is gitbin's one way to GitHub's API: go-gh's HTTP client for the
-// host asked, with gitbin's own token for that host, and never gh's config,
-// keyring or binary.
+// Package ghapi is gitbin's one way to GitHub's API: go-gh's HTTP client with gitbin's own token for the host, never
+// gh's config, keyring or binary.
 //
-// A token is optional. github.com's is GH_TOKEN, then GITHUB_TOKEN, then the
-// file `gitbin auth login` kept; an Enterprise host's is GH_ENTERPRISE_TOKEN,
-// then GITHUB_ENTERPRISE_TOKEN, then its file. A token goes to the host it is
-// for and no other. With none, requests are anonymous, REST only, and answered
-// from gitbin's cache by conditional requests where they can be.
+// A token is optional and goes only to the host it is for. Without one, requests are anonymous, REST only, and
+// answered from cache by conditional requests where they can be.
 package ghapi
 
 import (
@@ -31,17 +27,14 @@ import (
 	"github.com/meop/gitbin/internal/token"
 )
 
-// Where requests go. Vars, not consts, so a test can point them at a local
-// server: the token is sent only to the authority of the API base of its host.
+// Vars so a test can point them at a local server: the token is sent only to its host's API base authority.
 var (
 	BaseURL = "https://api.github.com/"
 	Host    = "github.com"
 	APIHost = "api.github.com"
 )
 
-// APIBase is the base URL of the REST API of a host speaking GitHub's: BaseURL
-// for Host, and EnterpriseAPI for any other. A var so a test can send other
-// hosts to a local server.
+// APIBase is the base URL of the REST API of a host speaking GitHub's, a var so a test can redirect it.
 var APIBase = func(host string) string {
 	if host == Host {
 		return BaseURL
@@ -49,8 +42,8 @@ var APIBase = func(host string) string {
 	return EnterpriseAPI(host)
 }
 
-// EnterpriseAPI is the base URL of a GitHub Enterprise host's REST API: a
-// GHE.com tenant's is api.<tenant>.ghe.com, a server's is <host>/api/v3.
+// EnterpriseAPI is a GitHub Enterprise host's REST API base: api.<tenant>.ghe.com for GHE.com, <host>/api/v3 for a
+// server.
 func EnterpriseAPI(host string) string {
 	if tenant, ok := strings.CutSuffix(host, ".ghe.com"); ok {
 		return "https://api." + tenant + ".ghe.com/"
@@ -64,15 +57,10 @@ var (
 	ErrNotFound    = httpc.ErrNotFound
 )
 
-// Token is the token gitbin uses for host, a GitHub host, and where it came
-// from; "" for both when there is none. github.com's is GH_TOKEN, then
-// GITHUB_TOKEN; any other host's is GH_ENTERPRISE_TOKEN, then
-// GITHUB_ENTERPRISE_TOKEN; failing those, the file `gitbin auth login` kept.
+// Token is the token gitbin uses for a GitHub host and where it came from; "" for both when there is none.
 func Token(host string) (string, token.Source) { return token.Lookup(host, token.GitHub) }
 
-// User is the login tok belongs to on host, as the host says: the check `auth
-// login` makes before keeping a token, and `auth status` makes of the one in
-// use.
+// User is the login tok belongs to on host.
 func User(ctx context.Context, host, tok string) (string, error) {
 	var u struct {
 		Login string `json:"login"`
@@ -88,8 +76,7 @@ func User(ctx context.Context, host, tok string) (string, error) {
 	return u.Login, nil
 }
 
-// GetJSON decodes what GitHub answers a GET of path (relative to BaseURL) into
-// out.
+// GetJSON decodes GitHub's answer to a GET of path, relative to BaseURL, into out.
 func GetJSON(ctx context.Context, path string, out any) error {
 	return GetJSONFor(ctx, Host, path, out)
 }
@@ -117,11 +104,8 @@ func GetRaw(ctx context.Context, path, accept string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-// GraphQL posts query and gives back the response body whole: a batch's
-// partial errors are in it, for the caller to read beside the data. A ttl
-// above zero answers from gitbin's cache while an answer to the same query is
-// younger than it. GitHub answers GraphQL only to a token, so it is for a
-// caller that has one.
+// GraphQL posts query and returns the body whole, partial errors included. A ttl above zero answers from cache while
+// an answer to the same query is younger than it. GitHub answers GraphQL only to a token.
 func GraphQL(ctx context.Context, query string, ttl time.Duration) ([]byte, error) {
 	body, err := json.Marshal(map[string]string{"query": query})
 	if err != nil {
@@ -135,13 +119,12 @@ func GraphQL(ctx context.Context, query string, ttl time.Duration) ([]byte, erro
 	return io.ReadAll(resp.Body)
 }
 
-// Download writes the release asset with this API path to w. GitHub answers
-// with a redirect to its storage, which the client follows without the token.
+// Download writes the release asset at this API path to w. The redirect to storage is followed without the token.
 func Download(ctx context.Context, path string, w io.Writer) error {
 	return DownloadFor(ctx, Host, path, w)
 }
 
-// DownloadFor is Download from host's API, as GetJSONFor goes to it.
+// DownloadFor is Download from host's API.
 func DownloadFor(ctx context.Context, host, path string, w io.Writer) error {
 	resp, err := DoFor(ctx, host, http.MethodGet, path, nil, map[string]string{"Accept": "application/octet-stream"}, 0)
 	if err != nil {
@@ -152,11 +135,9 @@ func DownloadFor(ctx context.Context, host, path string, w io.Writer) error {
 	return err
 }
 
-// Do sends a request to github.com's API with its token, if there is one, and
-// gives back a response GitHub answered with success; anything else is an
-// error, ErrAuthFailed, a *httpc.RateLimitError or ErrNotFound where it is one
-// of those. A ttl above zero uses an answer to the same GET younger than it
-// without asking.
+// Do sends a request to github.com's API with its token, if any, and returns only a successful response; failures are
+// ErrAuthFailed, a *httpc.RateLimitError or ErrNotFound where they are one. A ttl above zero answers a GET from cache
+// while younger than it.
 func Do(ctx context.Context, method, path string, body []byte, headers map[string]string, ttl time.Duration) (*http.Response, error) {
 	return DoFor(ctx, Host, method, path, body, headers, ttl)
 }
@@ -175,7 +156,6 @@ func DoFor(ctx context.Context, host, method, path string, body []byte, headers 
 	return resp, err
 }
 
-// clients are go-gh HTTP clients by host, token and cache ttl, made once each.
 var (
 	clientsMu sync.Mutex
 	clients   = map[[5]string]*http.Client{}
@@ -196,10 +176,8 @@ func client(host, tok string, ttl time.Duration) (*http.Client, error) {
 	if c, ok := clients[key]; ok {
 		return c, nil
 	}
-	// go-gh is given the host, its API host and a stand-in for the token, which
-	// keeps it from reading gh's own config and its cache apart by token. The
-	// transport underneath sends the token itself, as a Bearer and to the API's
-	// authority alone.
+	// go-gh gets a stand-in for the token, which keeps it from reading gh's config and still keys its cache by token; the
+	// transport sends the real one.
 	c, err := api.NewHTTPClient(api.ClientOptions{
 		Host:      host,
 		APIHost:   base.Hostname(),
@@ -221,7 +199,7 @@ func client(host, tok string, ttl time.Duration) (*http.Client, error) {
 	return c, nil
 }
 
-// standIn is what go-gh is given for tok: never the token itself
+// never the token itself
 func standIn(tok string) string {
 	if tok == "" {
 		return "anonymous"
@@ -260,8 +238,6 @@ func send(ctx context.Context, host, tok string, ttl time.Duration, method, url 
 	return nil, statusError(host, tok != "", resp)
 }
 
-// statusError says what a failed response means, by its status and GitHub's
-// message.
 func statusError(host string, token bool, resp *http.Response) error {
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	var msg struct {

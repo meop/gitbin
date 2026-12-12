@@ -1,10 +1,5 @@
-// Package gitlab is the GitLab provider: GitLab's REST API, through GitLab's own
-// Go client, for gitlab.com and for self-managed instances. A host's API is
-// https://<host>/api/v4, and a project is its full path, groups nested.
-//
-// A release's assets are its links: a name and a download URL, with no size or
-// digest. A release can publish a checksum list among them (glab's is
-// checksums.txt), which Checksums reads.
+// Package gitlab is the GitLab provider, for gitlab.com and self-managed instances. A release's assets are its links,
+// which have no size or digest.
 package gitlab
 
 import (
@@ -34,34 +29,25 @@ import (
 	"github.com/meop/gitbin/internal/token"
 )
 
-// APIBase is the base URL of the REST API of a GitLab host. A var so a test can
-// send hosts to a local server.
+// APIBase is the base URL of a GitLab host's REST API, a var so a test can redirect it.
 var APIBase = func(host string) string { return "https://" + host + "/api/v4/" }
 
-// GitLab is the provider.Provider that asks GitLab's API. It is stateless: each
-// call takes the full source, and the host in it says which API is asked.
+// GitLab is the provider.Provider that asks GitLab's API. It is stateless: the host in each source says which API.
 type GitLab struct{}
 
 func New() *GitLab { return &GitLab{} }
 
 const (
-	// pageSize is the most tags GitLab lists in one page
 	pageSize = 100
-	// maxTagPages is how many pages of a tag query are read, which is as many tags as
-	// one prefix is expected to have
-	maxTagPages = 10
-	// workers bounds the update checks made at once
-	workers = 5
-	// maxChecksumFile is the biggest checksum list read
+	// maxTagPages is as many tags as one prefix is expected to have
+	maxTagPages     = 10
+	workers         = 5
 	maxChecksumFile = 4 << 20
 )
 
-// Token is the token gitbin uses for host, a GitLab host, and where it came from.
-// gitlab.com's is GITLAB_TOKEN, then the file `gitbin auth login` kept; a
-// self-managed host's is its file alone.
+// Token is the token gitbin uses for a GitLab host, and where it came from.
 func Token(host string) (string, token.Source) { return token.Lookup(host, token.GitLab) }
 
-// session is what one host's requests go through, made once per token.
 type session struct {
 	host string
 	tok  string
@@ -96,9 +82,7 @@ func sessionFor(host, tok string) (*session, error) {
 		}),
 		CheckRedirect: httpc.CheckRedirect,
 	}
-	// the transport sends the token, as a Bearer and to this API's authority alone,
-	// and a rate limit is answered once and then for the whole host, so the
-	// client neither carries a token nor retries
+	// the transport sends the token and answers rate limits, so the client neither carries a token nor retries
 	api, err := gl.NewAuthSourceClient(gl.Unauthenticated{},
 		gl.WithBaseURL(base), gl.WithHTTPClient(hc), gl.WithoutRetries(), gl.WithUserAgent("gitbin"))
 	if err != nil {
@@ -109,7 +93,6 @@ func sessionFor(host, tok string) (*session, error) {
 	return s, nil
 }
 
-// parse is a source's session and its project path.
 func parse(source string) (*session, string, error) {
 	host, p, err := provider.SplitSource(source)
 	if err != nil {
@@ -120,8 +103,6 @@ func parse(source string) (*session, string, error) {
 	return s, p, err
 }
 
-// fail is err as the provider's errors name it: a rate limit with its reset
-// time, a refused token, an absent project.
 func (s *session) fail(err error) error {
 	if rl, ok := errors.AsType[*httpc.RateLimitError](err); ok {
 		return rl
@@ -143,10 +124,8 @@ func (s *session) fail(err error) error {
 	return err
 }
 
-// release is a GitLab release as the shared type has it: its links are the
-// assets. A link is named for its name when that is a filename, else for the
-// last part of its URL, as a link titled "Windows build" to tool.zip is; one that has neither, a repeat of an earlier name, or
-// that is an image, is left out.
+// A link is named for its name when that is a filename, else for the last part of its URL; one with neither, a repeat
+// of an earlier name, or an image is left out.
 func release(r *gl.Release) provider.Release {
 	rel := provider.Release{TagName: r.TagName, IsPrerelease: config.IsPrerelease(r.TagName)}
 	seen := map[string]bool{}
@@ -171,8 +150,7 @@ func release(r *gl.Release) provider.Release {
 	return rel
 }
 
-// fileExts are the endings that make a URL's last part a file's name where a link's own name is a title: what gitbin
-// installs from, and what a release lists beside it. Any other (a version's ".0") is not one.
+// fileExts make a URL's last part a file name where a link's own name is a title. A version's ".0" is not one.
 var fileExts = []string{
 	".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".tar", ".gz", ".xz", ".zst", ".bz2",
 	".zip", ".7z", ".exe", ".msi", ".deb", ".rpm", ".apk", ".appimage", ".dmg", ".pkg", ".txt",
@@ -191,16 +169,12 @@ func nameFromURL(u string) string {
 	return path.Base(pu.Path)
 }
 
-// finder is a project as provider.Latest and provider.Matching ask it. An
-// upcoming release, which is dated in the future, is no release to install, so it
-// is a prerelease to them.
+// An upcoming release, dated in the future, is a prerelease.
 type finder struct {
 	s *session
 	p string
 }
 
-// Latest is the permalink's release, in one request: GitLab answers it with a
-// redirect to the release, which is followed
 func (f finder) Latest(ctx context.Context) (provider.Release, error) {
 	r, _, err := f.s.api.Releases.GetLatestRelease(f.p, gl.WithContext(ctx))
 	if err != nil {
@@ -217,8 +191,7 @@ func (f finder) Release(ctx context.Context, tag string) (provider.Release, erro
 	return installable(r), nil
 }
 
-// Tags are the project's tags that start with prefix, by the tag list's search, which
-// takes ^ for the start
+// the tag search takes ^ for the start
 func (f finder) Tags(ctx context.Context, prefix string) ([]string, error) {
 	var tags []string
 	for page := int64(1); page <= maxTagPages; page++ {
@@ -240,7 +213,6 @@ func (f finder) Tags(ctx context.Context, prefix string) ([]string, error) {
 	return tags, nil
 }
 
-// installable is r as a release a lookup may take: an upcoming one is a prerelease
 func installable(r *gl.Release) provider.Release {
 	rel := release(r)
 	if r.UpcomingRelease {
@@ -249,8 +221,7 @@ func installable(r *gl.Release) provider.Release {
 	return rel
 }
 
-// GetLatestRelease is the project's latest release when its tag is one of the
-// spec's template, and otherwise the newest of the template's tags that has a
+// GetLatestRelease is the latest release when its tag fits the spec's template, else the newest template tag with a
 // release.
 func (*GitLab) GetLatestRelease(ctx context.Context, source string, spec provider.Spec) (provider.Release, error) {
 	s, p, err := parse(source)
@@ -260,7 +231,7 @@ func (*GitLab) GetLatestRelease(ctx context.Context, source string, spec provide
 	return provider.Latest(ctx, source, spec, finder{s, p})
 }
 
-// GetReleaseByTag fetches the release of a tag, as given
+// GetReleaseByTag fetches the release of a tag, as given.
 func (*GitLab) GetReleaseByTag(ctx context.Context, source, tag string) (provider.Release, error) {
 	s, p, err := parse(source)
 	if err != nil {
@@ -277,8 +248,7 @@ func (s *session) byTag(ctx context.Context, p, tag string) (provider.Release, e
 	return release(r), nil
 }
 
-// FindLatestMatching fetches the newest stable release in c's line, among the
-// spec's template's tags
+// FindLatestMatching fetches the newest stable release in c's line, among the spec's template's tags.
 func (*GitLab) FindLatestMatching(ctx context.Context, source string, c config.Constraint, spec provider.Spec) (provider.Release, error) {
 	s, p, err := parse(source)
 	if err != nil {
@@ -287,9 +257,8 @@ func (*GitLab) FindLatestMatching(ctx context.Context, source string, c config.C
 	return provider.Matching(ctx, source, spec, c, finder{s, p})
 }
 
-// DownloadAsset writes every asset of tag's release whose name matches the
-// glob pattern into dest, each replacing what is there by rename. A pattern no
-// asset matches is an error.
+// DownloadAsset writes every asset of tag's release matching the glob pattern into dest, replacing by rename. A pattern
+// no asset matches is an error.
 func (*GitLab) DownloadAsset(ctx context.Context, source, tag, pattern, dest string) error {
 	s, p, err := parse(source)
 	if err != nil {
@@ -314,7 +283,6 @@ func (*GitLab) DownloadAsset(ctx context.Context, source, tag, pattern, dest str
 	return nil
 }
 
-// get is the response to a GET of u, an error for anything but a success
 func (s *session) get(ctx context.Context, u, accept string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -339,8 +307,7 @@ func (s *session) get(ctx context.Context, u, accept string) (*http.Response, er
 	return nil, s.fail(&gl.ErrorResponse{Body: data, Response: resp, Message: strings.TrimSpace(string(data))})
 }
 
-// notAFile says whether a download's final response is GitLab's sign-in page or
-// some other HTML, which a link to a private file lands on with no access
+// a link to a private file lands on GitLab's sign-in page when there is no access
 func notAFile(resp *http.Response) bool {
 	if strings.Contains(resp.Request.URL.Path, "/users/sign_in") {
 		return true
@@ -373,10 +340,8 @@ func (s *session) downloadTo(ctx context.Context, u, file string) error {
 	return os.Rename(tmp.Name(), file)
 }
 
-// Checksums reads the checksum lists the release publishes as links (any whose
-// name ends checksums.txt or SHA256SUMS) and gives the hash each list has for
-// each of assets. A release with no list gives none, and its assets stay
-// installable.
+// Checksums gives the hash the release's checksum lists (checksums.txt, SHA256SUMS) have for each of assets. A release
+// with no list gives none.
 func (*GitLab) Checksums(ctx context.Context, source string, rel provider.Release, assets []provider.Asset) (map[string]string, error) {
 	s, _, err := parse(source)
 	if err != nil {
@@ -417,7 +382,7 @@ func (s *session) checksumList(ctx context.Context, u string) (map[string]string
 	return provider.ParseChecksums(io.LimitReader(resp.Body, maxChecksumFile))
 }
 
-// User is the login tok belongs to on host, as GitLab says.
+// User is the login tok belongs to on host.
 func (*GitLab) User(ctx context.Context, host, tok string) (string, error) {
 	s, err := sessionFor(host, tok)
 	if err != nil {
@@ -437,11 +402,8 @@ func (*GitLab) User(ctx context.Context, host, tok string) (string, error) {
 	return u.Username, nil
 }
 
-// BatchLatestVersions finds each item's latest tag, a lookup of its own each,
-// run through a bounded pool: the latest release's when it is one of the item's
-// template, else the newest such tag; or for a pinned install the newest tag its
-// pin matches. Answers younger than cacheTTL are
-// used without asking.
+// BatchLatestVersions finds each item's latest tag, or for a pinned install the newest its pin matches. Answers
+// younger than cacheTTL are used without asking.
 func (*GitLab) BatchLatestVersions(ctx context.Context, items []provider.BatchItem, cacheTTL string) []provider.BatchResult {
 	if ttl, err := time.ParseDuration(cacheTTL); err == nil && ttl > 0 {
 		ctx = httpc.WithTTL(ctx, ttl)

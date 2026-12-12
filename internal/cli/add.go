@@ -70,7 +70,7 @@ type shimPlan struct {
 	pin          string
 	version      string
 	tag          string
-	// assetVersion is the version the assets and what is in them are named by
+	// assetVersion is the version the assets and their contents are named by
 	assetVersion string
 }
 
@@ -161,9 +161,7 @@ func runAdd(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Intro gate: show the resolved packages and let the user bail before any
-	// asset prompt or download. No asset column — assets aren't chosen until
-	// after opt-in.
+	// The gate comes before any asset prompt or download, so it has no asset column.
 	introRows := make([][]string, 0, len(resolved))
 	for _, r := range resolved {
 		introRows = append(introRows, []string{r.job.key(), config.NormalizeVersion(r.release.TagName), r.job.pin(), r.job.source})
@@ -172,8 +170,6 @@ func runAdd(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// After opt-in, resolve each package's asset(s), prompting only where the
-	// choice is ambiguous. A skipped package drops out.
 	var ready []jobWithRelease
 	for _, r := range resolved {
 		ac, err := asset.SelectAssetAuto(r.release.Assets, cfg, "", r.job.name)
@@ -183,9 +179,7 @@ func runAdd(cmd *cobra.Command, args []string) error {
 			failedItems = append(failedItems, ui.Failure{Name: r.job.name, Reason: err.Error()})
 			continue
 		}
-		// A first-time add always confirms the asset, even an unambiguous top
-		// score — that's exactly when a wrong auto-pick is most consequential
-		// and least likely to be noticed — unless nobody is there to ask.
+		// A first add confirms even an unambiguous asset: a wrong auto-pick is most consequential and least noticed then.
 		if ac.Chosen.Name != "" && !asset.Unattended() {
 			ac.Compatible = []provider.Asset{ac.Chosen}
 			ac.Chosen = provider.Asset{}
@@ -219,9 +213,6 @@ func runAdd(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Flatten every package's chosen assets into one list so all of them compete
-	// for a single numParallel-wide pool, rather than nesting a pool per package
-	// inside the per-package pool below.
 	var downloads []assetDownload
 	cacheDirs := make([]string, len(ready))
 	for i, r := range ready {
@@ -267,7 +258,7 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	}
 
 	installResults := parallel.Run(cmd.Context(), installTasks, cfg.NumParallel)
-	// a stage that is not swapped in (skipped, declined, failed) goes with the command
+	// a stage that is not swapped in goes with the command
 	for _, res := range installResults {
 		if res.Err == nil {
 			defer func() { _ = os.RemoveAll(res.Value.stageDir) }()
@@ -385,7 +376,6 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	var tableRows []installRow
 	totalFonts := 0
 	for _, p := range shimPlans {
-		// packages in the order they were asked for; a package's own bins and fonts by name
 		for _, shimName := range slices.Sorted(maps.Keys(p.bin)) {
 			tableRows = append(tableRows, installRow{p.key, p.version, p.bin[shimName], shimName})
 		}
@@ -422,9 +412,7 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	for _, p := range shimPlans {
 		existing := manifest.Extracts[p.key]
 
-		// Journalled like sync's: the manifest entry is the commit, and a package
-		// that fails anywhere below is put back to whatever was installed before
-		// (nothing, for a first add) rather than recorded half-created.
+		// The manifest entry is the commit; a package that fails below is put back to what was installed before.
 		jrn := &journal{}
 		keyDir := filepath.Dir(p.pkgDir)
 		oldPkgDir := oldRoot(keyDir)
@@ -475,7 +463,7 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// applyShimPlan returns only the shims/fonts that actually succeeded, so a caller never records a failed one as installed.
+// applyShimPlan returns only what succeeded, so a failed shim or font is never recorded as installed.
 func applyShimPlan(
 	p shimPlan,
 	force bool,

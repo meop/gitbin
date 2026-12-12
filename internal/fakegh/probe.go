@@ -10,9 +10,8 @@ import (
 	"sync"
 )
 
-// Probe stands in for the hosts a provider probe asks, as the Transport of an
-// http.Client a test installs as the probe's. A host it was not told of does
-// not answer at all, as a host that is down or does not exist does not.
+// Probe stands in, as an http.Client's Transport, for the hosts a provider probe asks. A host it was not told of does
+// not answer at all.
 type Probe struct {
 	mu    sync.Mutex
 	hosts map[string]*probeHost
@@ -20,13 +19,10 @@ type Probe struct {
 }
 
 type probeHost struct {
-	gitlab, ghe map[string]bool
-	status      int
-	// users are the token and login the host's GET /api/v4/user (gitlab) and
-	// GET /api/v3/user (ghe) answer for
+	gitlab, ghe         map[string]bool
+	status              int
 	gitlabUser, gheUser [2]string
-	// private is the token that host's projects answer to: with it they are
-	// there, without it they are 404, as a private instance's are
+	// private is the token the host's projects answer to; without it they are 404
 	private string
 }
 
@@ -44,8 +40,7 @@ func (p *Probe) host(name string) *probeHost {
 	return h
 }
 
-// GitLab makes host answer as a GitLab instance with these projects: the
-// others it answers 404.
+// GitLab makes host a GitLab instance with these projects.
 func (p *Probe) GitLab(host string, projects ...string) {
 	h := p.host(host)
 	for _, pr := range projects {
@@ -53,7 +48,7 @@ func (p *Probe) GitLab(host string, projects ...string) {
 	}
 }
 
-// GHE makes host answer as a GitHub Enterprise server with these repos.
+// GHE makes host a GitHub Enterprise server with these repos.
 func (p *Probe) GHE(host string, repos ...string) {
 	h := p.host(host)
 	for _, r := range repos {
@@ -61,21 +56,19 @@ func (p *Probe) GHE(host string, repos ...string) {
 	}
 }
 
-// GitLabUser makes host's GET /api/v4/user answer a Bearer token with its login.
+// GitLabUser makes host's GET /api/v4/user answer tok with login.
 func (p *Probe) GitLabUser(host, tok, login string) { p.host(host).gitlabUser = [2]string{tok, login} }
 
-// GHEUser makes host's GET /api/v3/user answer a Bearer token with its login.
+// GHEUser makes host's GET /api/v3/user answer tok with login.
 func (p *Probe) GHEUser(host, tok, login string) { p.host(host).gheUser = [2]string{tok, login} }
 
-// Private makes host's projects answer only a Bearer tok, and no other request
-// of it may carry a token.
+// Private makes host's projects answer only to tok, and no other request may carry a token.
 func (p *Probe) Private(host, tok string) { p.host(host).private = tok }
 
-// Up makes host answer, 404 to everything: a host neither provider is on.
+// Up makes host answer 404 to everything.
 func (p *Probe) Up(host string) { p.host(host) }
 
-// Status makes host answer every request with this status, as a server
-// failing or rate limiting does.
+// Status makes host answer every request with this status.
 func (p *Probe) Status(host string, code int) { p.host(host).status = code }
 
 // Calls are the requests made so far, as "host /path".

@@ -11,10 +11,8 @@ import (
 	"github.com/meop/gitbin/internal/config"
 )
 
-// TestRunRefresh_SaysEachThingOnALineOfItsOwn: pull says what it did to
-// the vendored wedge and each registry source on one line, labelled first, with no
-// blank line between them. A download says so on the line before, a registry
-// source's included, and a registry source's version is a digest of its files.
+// pull says what it did to wedge and each registry source on a line of its own, labelled, with no blank line between.
+// A registry source's version is a digest of its files.
 func TestRunRefresh_SaysEachThingOnALineOfItsOwn(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{RegistrySources: []string{"github.com/meop/gitbin-config"}})

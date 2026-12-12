@@ -47,8 +47,7 @@ func TestLoadRegistry_Empty(t *testing.T) {
 	}
 }
 
-// TestLoadRegistry_ReadsEveryTOMLFileBelowRegistry: any name, any depth, and
-// nothing that is not .toml.
+// Any name, any depth, and nothing that is not .toml.
 func TestLoadRegistry_ReadsEveryTOMLFileBelowRegistry(t *testing.T) {
 	withHome(t)
 	base := registryBase(t)
@@ -226,8 +225,7 @@ func TestLoadRegistry_MergesPkgAndHostTablesAcrossFiles(t *testing.T) {
 	}
 }
 
-// TestLoadRegistry_HostConflict: two files with different providers for one host
-// leave the host out of Hosts and name the host, the providers and the files.
+// Two files with different providers for one host leave it out of Hosts and name the host, providers and files.
 func TestLoadRegistry_HostConflict(t *testing.T) {
 	withHome(t)
 	base := registryBase(t)
@@ -331,8 +329,7 @@ func TestRefreshRegistry_ListsEveryRootTOMLFile(t *testing.T) {
 	}
 }
 
-// TestRefreshRegistry_ACurrentFileIsNotDownloaded: GitHub's hash for a file is
-// asked first, and where it is the copy here's, nothing is fetched for it.
+// A file whose GitHub hash matches the copy here is not fetched.
 func TestRefreshRegistry_ACurrentFileIsNotDownloaded(t *testing.T) {
 	withHome(t)
 	writeConfigTOML(t, &Settings{RegistrySources: []string{"github.com/o/a"}})
@@ -355,8 +352,7 @@ func TestRefreshRegistry_ACurrentFileIsNotDownloaded(t *testing.T) {
 	}
 }
 
-// TestRefreshRegistry_PrunesFilesNoLongerUpstream: a cached file that is not
-// at the root any more is deleted, and a changed one is replaced.
+// A cached file no longer upstream is deleted, and a changed one replaced.
 func TestRefreshRegistry_PrunesFilesNoLongerUpstream(t *testing.T) {
 	withHome(t)
 	writeConfigTOML(t, &Settings{RegistrySources: []string{"github.com/o/a"}})
@@ -396,8 +392,7 @@ func TestRefreshRegistry_PrunesFilesNoLongerUpstream(t *testing.T) {
 	}
 }
 
-// TestRefreshRegistry_AnInvalidFileChangesNothing: one bad file fails the source
-// before anything is written or deleted.
+// One bad file fails the source before anything is written or deleted.
 func TestRefreshRegistry_AnInvalidFileChangesNothing(t *testing.T) {
 	withHome(t)
 	writeConfigTOML(t, &Settings{RegistrySources: []string{"github.com/o/a"}})

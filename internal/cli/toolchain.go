@@ -10,16 +10,13 @@ import (
 	"github.com/meop/gitbin/internal/store"
 )
 
-// syncWedge makes sure gitbin has its vendored mallet and shim templates: what
-// is there is used, with no network, and only where there are none is wedge's
-// latest fetched. `pull` is what moves it to a newer release.
+// syncWedge fetches wedge's latest only when nothing is vendored; otherwise it uses what is there, with no network.
 func syncWedge(ctx context.Context) error {
 	shimDir, r, err := wedgeRelease()
 	if err != nil {
 		return err
 	}
-	// A dry run has nothing to preview here: the vendored toolchain isn't the
-	// change the user asked about, and fetching it anyway would write to disk.
+	// The vendored toolchain isn't the change being previewed, and fetching it would write to disk.
 	if dryRun && r.Installed(shimDir) == "" {
 		return nil
 	}
@@ -27,8 +24,6 @@ func syncWedge(ctx context.Context) error {
 	return err
 }
 
-// refreshWedge moves the vendored wedge to its latest release. See
-// vendored.Release.Refresh for what it returns.
 func refreshWedge(ctx context.Context) (from, to string, err error) {
 	shimDir, r, err := wedgeRelease()
 	if err != nil {
@@ -46,11 +41,8 @@ func wedgeRelease() (string, vendored.Release, error) {
 	return shimDir, r, err
 }
 
-// fetching says the thing label names is fetching path, as any other asset
-// fetch is said
 func fetching(label string) func(path string) {
 	return func(path string) { ui.Out("%s: asset fetching [%s]...", label, path) }
 }
 
-// fetchingVendored is fetching for a vendored tool, under golie's label for it
 func fetchingVendored(name string) func(archive string) { return fetching(vendored.Label(name)) }

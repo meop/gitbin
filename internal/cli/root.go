@@ -36,8 +36,7 @@ func exeName(name string) string {
 
 func deriveShimName(key, binName string) string { return manifest.ShimName(key, binName) }
 
-// reservedShimNames collects the shim names claimed by every installed package
-// except exceptPkg, mapping each name to its owning package.
+// reservedShimNames maps each shim name claimed by another package to its owner.
 func reservedShimNames(manifest *config.Manifest, exceptPkg string) map[string]string {
 	reserved := make(map[string]string)
 	for key, entry := range manifest.Extracts {
@@ -52,8 +51,7 @@ func reservedShimNames(manifest *config.Manifest, exceptPkg string) map[string]s
 	return reserved
 }
 
-// reservedFontNames collects the font names claimed by every installed package
-// except exceptPkg, mapping each name to its owning package.
+// reservedFontNames maps each font name claimed by another package to its owner.
 func reservedFontNames(manifest *config.Manifest, exceptPkg string) map[string]string {
 	reserved := make(map[string]string)
 	for key, entry := range manifest.Extracts {
@@ -68,8 +66,6 @@ func reservedFontNames(manifest *config.Manifest, exceptPkg string) map[string]s
 	return reserved
 }
 
-// hasReservedConflict reports whether any of the proposed shim names is already
-// claimed by another package (present in reserved).
 func hasReservedConflict(proposed []string, reserved map[string]string) bool {
 	for _, name := range proposed {
 		if _, ok := reserved[name]; ok {
@@ -81,9 +77,7 @@ func hasReservedConflict(proposed []string, reserved map[string]string) bool {
 
 func parseBinPath(key string) (binDir, binName string) { return manifest.ParseBinPath(key) }
 
-// proposedShimNames returns the default shim name for each selected binary.
-// When multiple binaries share the same filename, a disambiguating suffix is
-// appended from the last segment of their BinDir (or a numeric index as fallback).
+// Binaries sharing a filename get a suffix from the last segment of their BinDir, or an index.
 func proposedShimNames(manifestKey string, selected []asset.BinCandidate) []string {
 	counts := make(map[string]int)
 	for _, s := range selected {
@@ -119,8 +113,6 @@ func shimNameWithSuffix(name, suffix string) string {
 	return name + "-" + suffix
 }
 
-// needsShimRenamePrompt reports whether any binary's default shim name differs
-// from the package name, indicating the user might want to rename it.
 func needsShimRenamePrompt(pkgName string, selected []asset.BinCandidate) bool {
 	for _, s := range selected {
 		if s.BinName != pkgName {
@@ -130,7 +122,6 @@ func needsShimRenamePrompt(pkgName string, selected []asset.BinCandidate) bool {
 	return false
 }
 
-// applyFlags hands ui the run-wide state the flags set.
 func applyFlags() {
 	ui.SetNonInteractive(nonInteractive)
 	ui.SetVerbose(verbose)

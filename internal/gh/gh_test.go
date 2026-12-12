@@ -20,8 +20,6 @@ import (
 	"github.com/meop/gitbin/internal/provider"
 )
 
-// withTestHome isolates ~/.gitbin (and anywhere else HOME-derived) to a temp
-// dir, same as the rest of the test suite's withHome helpers.
 func withTestHome(t *testing.T) string {
 	t.Helper()
 	tmp := t.TempDir()
@@ -31,21 +29,18 @@ func withTestHome(t *testing.T) string {
 	return tmp
 }
 
-// fakeAPI stands up a fake GitHub for this test, in its own home.
 func fakeAPI(t *testing.T) *fakegh.Server {
 	t.Helper()
 	withTestHome(t)
 	return fakegh.New(t)
 }
 
-// fakeGraphQL answers every GraphQL request with code and body.
 func fakeGraphQL(t *testing.T, code int, body string) {
 	t.Helper()
 	fakeAPI(t).GraphQL = func(string) (int, string) { return code, body }
 }
 
-// fakeReleases gives owner/repo releases with these tags, newest first, a tag
-// with "-alpha" or "-rc" in it flagged a prerelease.
+// fakeReleases flags a tag with "-alpha" or "-rc" a prerelease.
 func fakeReleases(t *testing.T, tags ...string) *fakegh.Server {
 	t.Helper()
 	s := fakeAPI(t)
@@ -55,7 +50,6 @@ func fakeReleases(t *testing.T, tags ...string) *fakegh.Server {
 	return s
 }
 
-// src is the source of the repo the fake GitHub's releases are on
 const src = "github.com/owner/repo"
 
 func TestParseSource(t *testing.T) {
@@ -270,9 +264,6 @@ func TestGetReleaseByTag_ATagIsUsedAsGiven(t *testing.T) {
 	}
 }
 
-// TestFindLatestMatching covers the version-selection logic: given several
-// releases, pick the highest one matching the constraint, then fetch that
-// release's full details.
 func TestFindLatestMatching(t *testing.T) {
 	fakeReleases(t, "v2.1.0", "v2.2.0-rc.1", "v1.9.0")
 	c, err := config.ParseConstraint("2")
@@ -314,9 +305,7 @@ func TestFindLatestMatching_NoMatch(t *testing.T) {
 	}
 }
 
-// TestGetLatestRelease_RejectsUnsafeAssetName guards the actual boundary:
-// every downstream filepath.Join using an asset name (cache path, extract
-// path) relies on this rejecting a crafted name before it ever gets that far.
+// Every filepath.Join of an asset name downstream relies on this rejecting a crafted name.
 func TestGetLatestRelease_RejectsUnsafeAssetName(t *testing.T) {
 	s := fakeAPI(t)
 	s.AddRelease("owner/repo", fakegh.Release{Tag: "v1.2.3", Assets: []fakegh.Asset{{Name: "../evil"}}})
@@ -366,8 +355,6 @@ func TestNormalErrorIsNotARateLimit(t *testing.T) {
 	}
 }
 
-// TestGetReleaseByTag_AllAttemptsFail confirms an error surfaces (not a
-// silent empty release) when no candidate tag resolves.
 func TestValidAssetName(t *testing.T) {
 	cases := []struct {
 		name string
@@ -388,9 +375,6 @@ func TestValidAssetName(t *testing.T) {
 	}
 }
 
-// TestGetLatestRelease_RejectsUnsafeAssetName guards the actual boundary:
-// every downstream filepath.Join using an asset name (cache path, extract
-// path) relies on this rejecting a crafted name before it ever gets that far.
 func TestIsRateLimited(t *testing.T) {
 	cases := []struct {
 		input string
@@ -417,8 +401,7 @@ func TestIsRateLimited_NilError(t *testing.T) {
 	}
 }
 
-// a GitHub Enterprise host is asked at its own API, and anonymously: gitbin's
-// token is github.com's, and goes nowhere else
+// a GitHub Enterprise host is asked anonymously: gitbin's token is github.com's alone
 func TestEnterpriseHost_IsAskedAnonymously(t *testing.T) {
 	s := fakeAPI(t)
 	ghe := s.Host("ghe.example.com")
@@ -467,8 +450,7 @@ func TestFindLatestMatching_NoMatchIsAbsent(t *testing.T) {
 	}
 }
 
-// llama.cpp's nightly-tag.txt convention through GitHub: a "v0.2.0" release carrying only that asset gets its Assets
-// replaced with the b1234 release's real binaries, while TagName stays v0.2.0
+// a release carrying only a pointer asset gets the pointed-at release's assets, while TagName stays its own
 func TestPointerHop_OnGitHub(t *testing.T) {
 	llama := provider.Spec{Pointer: "nightly-tag.txt"}
 	s := fakeAPI(t)
@@ -494,8 +476,7 @@ func TestPointerHop_OnGitHub(t *testing.T) {
 	}
 }
 
-// the Enterprise variables are for GH_HOST's host alone: any other host that speaks GitHub's API, as a registry or a
-// probe can say of a hostile one, is sent no Authorization
+// the Enterprise variables are for GH_HOST's host alone: any other host speaking GitHub's API is sent no Authorization
 func TestEnterprise_VariablesAreForGHHostOnly(t *testing.T) {
 	s := fakeReleases(t, "v1.0.0")
 	other := s.Host("probed.example.com")
@@ -529,7 +510,6 @@ func TestDownloadAsset_ExactNameBeforeGlob(t *testing.T) {
 	}
 }
 
-// releaseRequests counts the release lists and the single-release lookups a fake was asked for
 func releaseRequests(s *fakegh.Server) (lists, latest int) {
 	for _, c := range s.Calls() {
 		switch {
@@ -553,7 +533,6 @@ func TestGetLatestRelease_FloatingIsOneLatestRequest(t *testing.T) {
 	}
 }
 
-// count is the requests a fake was asked that have this in them
 func count(s *fakegh.Server, part string) int {
 	n := 0
 	for _, c := range s.Calls() {

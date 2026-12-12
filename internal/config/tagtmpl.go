@@ -8,17 +8,13 @@ import (
 // VersionPlaceholder stands for the version in a tag template.
 const VersionPlaceholder = "{version}"
 
-// DefaultTag is the tag template of a package whose registry entry has no
-// `tag`, and of one that is not in the registry.
+// DefaultTag is the tag template of a package with no registry `tag`.
 const DefaultTag TagTemplate = "v" + VersionPlaceholder
 
-// BareTag is the second of the default's forms, tried after DefaultTag: the
-// version alone, as in "1.2.3".
+// BareTag is the default's second form, tried after DefaultTag.
 const BareTag TagTemplate = VersionPlaceholder
 
-// TagTemplate is how a project names its release tags: the literal text around
-// the one {version}, as in "v{version}", "rust-v{version}" or "jq-{version}".
-// The empty template is the default, DefaultTag.
+// TagTemplate is the literal text around one {version} in a project's release tags. The empty template is DefaultTag.
 type TagTemplate string
 
 // ParseTagTemplate is s as a template. It must hold {version} exactly once.
@@ -50,16 +46,13 @@ func (t TagTemplate) suffix() string {
 	return suf
 }
 
-// Format is the tag of version: its leading junk stripped, so "v1.2.3" and
-// "1.2.3" give the same tag.
+// Format is the tag of version, with its leading junk stripped.
 func (t TagTemplate) Format(version string) string {
 	return t.Prefix() + NormalizeVersion(version) + t.suffix()
 }
 
-// Parse is the version in tag, and whether tag is one of the template's: it
-// carries the template's text on both sides, and what is between is a
-// version, starting at its first digit. A pre-release version parses; whether
-// it is one is IsPrerelease's to say.
+// Parse is the version in tag, and whether tag fits the template; the version starts at its first digit. A pre-release
+// version parses.
 func (t TagTemplate) Parse(tag string) (string, bool) {
 	rest, ok := strings.CutPrefix(tag, t.Prefix())
 	if !ok {
@@ -75,20 +68,15 @@ func (t TagTemplate) Parse(tag string) (string, bool) {
 	return ver, true
 }
 
-// Spec is what the registry says about how a package's releases are named and
-// laid out: the tag template, and the asset that names the tag the binaries are
-// under. The zero Spec is the default, as for a package the registry does not have.
+// Spec is how the registry says a package's releases are named and laid out. The zero Spec is the default.
 type Spec struct {
 	Tag TagTemplate
-	// Pointer is the name of an asset whose content is the tag that holds the
-	// binaries; empty for a release that holds its own.
+	// Pointer is the name of an asset whose content is the tag holding the binaries; empty for a release holding its own.
 	Pointer string
 }
 
-// Forms are the spec as one spec per tag form, in the order they are tried. A
-// registry `tag` is the one form there is; with none the default is two,
-// "v{version}" and then "{version}". Each form is a spec of its own, so code
-// that asks about one template reads it as it always has.
+// Forms are the spec as one spec per tag form, in the order tried: a registry `tag` is one form, the default is
+// "v{version}" then "{version}".
 func (s Spec) Forms() []Spec {
 	if s.Tag != "" {
 		return []Spec{s}
@@ -96,9 +84,8 @@ func (s Spec) Forms() []Spec {
 	return []Spec{{Tag: DefaultTag, Pointer: s.Pointer}, {Tag: BareTag, Pointer: s.Pointer}}
 }
 
-// Match is the version in tag and which of the spec's forms it is (an index
-// into Forms), and whether tag is one of them. The forms are disjoint, so a tag
-// is at most one.
+// Match is the version in tag, which form it fits (an index into Forms), and whether it fits one. The forms are
+// disjoint.
 func (s Spec) Match(tag string) (ver string, form int, ok bool) {
 	for i, f := range s.Forms() {
 		if ver, ok := f.Tag.Parse(tag); ok {
@@ -108,8 +95,7 @@ func (s Spec) Match(tag string) (ver string, form int, ok bool) {
 	return "", 0, false
 }
 
-// Describe is the spec's templates as an error names them: `"v{version}" or
-// "{version}"` for the default, the one template for a registry's.
+// Describe is the spec's templates as an error names them.
 func (s Spec) Describe() string {
 	forms := s.Forms()
 	names := make([]string, len(forms))

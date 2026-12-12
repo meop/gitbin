@@ -13,30 +13,24 @@ import (
 	"github.com/meop/gitbin/internal/shim"
 )
 
-// journal is golie's: the manifest is the commit point of every mutating op,
-// and a package that fails short of it is rolled back to what the manifest
-// still describes. See golie's journal package for the ordering rules.
+// The manifest is the commit point of every mutating op; a package that fails short of it is rolled back to what the
+// manifest still describes.
 type journal = gjournal.Journal
 
-// placeIn puts the version unpacked at stage at dir. See golie's journal.Place.
 func placeIn(stage, dir string) (placed string, undo func() error, err error) {
 	return gjournal.Place(stage, dir)
 }
 
-// pointVersion moves key's version file to dir. See golie's journal.Point.
 func pointVersion(file, dir string) (undo func() error, err error) {
 	return gjournal.Point(file, dir)
 }
 
-// oldRoot is where the install the version file is about to leave keeps its
-// files, the file's target, or "" before a first install.
+// oldRoot is the version file's target, or "" before a first install.
 func oldRoot(keyDir string) string {
 	target, _ := pointer.Target(filepath.Join(keyDir, layout.VersionFile))
 	return target
 }
 
-// installVersion places the unpacked version and points the version file at
-// it, journalling both, and returns where it placed it.
 func installVersion(jrn *journal, ex extractResult, version string) (string, error) {
 	placed, undo, err := placeIn(ex.stageDir, ex.versionDir)
 	if err != nil {
@@ -51,9 +45,7 @@ func installVersion(jrn *journal, ex extractResult, version string) (string, err
 	return placed, nil
 }
 
-// prune clears a key's dir of all but its version file and that version,
-// once the manifest no longer needs them, and says what would not go. A version
-// a running program was started from is kept, which is not a failure.
+// A version a running program was started from is kept, which is not a failure.
 func prune(name, keyDir string) {
 	for _, st := range tidy.PruneInstall(keyDir) {
 		if inUse, ok := errors.AsType[tidy.InUse](st.Err); ok {
@@ -64,7 +56,6 @@ func prune(name, keyDir string) {
 	}
 }
 
-// shimUndo reverses a shim gitbin is about to stamp or delete. See golie's journal.ShimUndo.
 func shimUndo(shimName string) func() error {
 	s, err := shim.Stamper()
 	if err != nil {
@@ -73,10 +64,8 @@ func shimUndo(shimName string) func() error {
 	return gjournal.ShimUndo(s, shimName)
 }
 
-// fontUndo mirrors shimUndo for an installed font. Fonts live in the user font
-// dir keyed by base name, so replacing one whose name is unchanged is an
-// overwrite — reinstalling the old copy is the whole undo — while a renamed
-// one leaves two files and the new one has to go before the old comes back.
+// Fonts are keyed by base name: an unchanged name was overwritten, so reinstalling is the whole undo, while a renamed
+// one must go before the old comes back.
 func fontUndo(newFontPath, oldFontPath, oldPkgDir, fontsDir string) func() error {
 	return func() error {
 		if newFontPath != "" && filepath.Base(newFontPath) != filepath.Base(oldFontPath) {

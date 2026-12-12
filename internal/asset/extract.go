@@ -16,15 +16,12 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
-// dirMode/execMode are both rwxr-xr-x: dirMode for directories created while
-// extracting, execMode for a bare binary that has no permission bits of its
-// own to preserve (a downloaded release asset, not a tar entry).
+// execMode is for a bare binary, which has no permission bits of its own to preserve.
 const (
 	dirMode  os.FileMode = 0755
 	execMode os.FileMode = 0755
 )
 
-// hasSuffixAny reports whether lower ends with any of suffixes.
 func hasSuffixAny(lower string, suffixes ...string) bool {
 	for _, s := range suffixes {
 		if strings.HasSuffix(lower, s) {
@@ -34,11 +31,7 @@ func hasSuffixAny(lower string, suffixes ...string) bool {
 	return false
 }
 
-// classify reports the compression codec ("" for none) an asset's suffix
-// implies, and whether it's a tar archive (many files) as opposed to being
-// the binary itself once decompressed. The two are independent — a codec can
-// show up bare ("tool.gz") or tar-wrapped ("tool.tar.gz"/"tool.tgz") — so one
-// pass answers both questions instead of checking suffixes twice.
+// A codec can appear bare ("tool.gz") or tar-wrapped ("tool.tgz"), so the two answers are independent.
 func classify(lower string) (codec string, isTar bool) {
 	switch {
 	case hasSuffixAny(lower, ".tar.gz", ".tgz"):
@@ -63,10 +56,6 @@ func classify(lower string) (codec string, isTar bool) {
 	return "", false
 }
 
-// decompress wraps r for the given codec ("" passes r through unchanged),
-// returning a close func for codecs that need one. The one place every
-// compression format gitbin supports is implemented, shared by the tar and the
-// bare (single-file) extraction path alike.
 func decompress(codec string, r io.Reader) (io.Reader, func() error, error) {
 	switch codec {
 	case "gz":
@@ -94,9 +83,6 @@ func decompress(codec string, r io.Reader) (io.Reader, func() error, error) {
 	}
 }
 
-// withDecompressedSource opens src, decompresses it per codec, and hands the
-// result to consume. Centralizes the open/defer-close/error-wrap boilerplate
-// that both the tar path and the bare path in ExtractPackage need.
 func withDecompressedSource(src, codec string, consume func(io.Reader) error) error {
 	f, err := os.Open(src)
 	if err != nil {
@@ -114,8 +100,6 @@ func withDecompressedSource(src, codec string, consume func(io.Reader) error) er
 	return consume(r)
 }
 
-// stripCodecSuffix removes the trailing ".codec" from name (e.g. "tool.gz",
-// "gz" → "tool"), or returns name unchanged when codec is "" (no compression).
 func stripCodecSuffix(name, codec string) string {
 	if codec == "" {
 		return name
@@ -127,8 +111,7 @@ func stripCodecSuffix(name, codec string) string {
 	return name
 }
 
-// ExtractPackage assumes assetName is already a plain filename, safe to join
-// onto a local path with no escape check of its own.
+// ExtractPackage assumes assetName is already a plain filename, safe to join onto a local path.
 func ExtractPackage(srcDir, assetName, destDir string) error {
 	if err := os.MkdirAll(destDir, dirMode); err != nil {
 		return err
@@ -149,8 +132,6 @@ func ExtractPackage(srcDir, assetName, destDir string) error {
 			return extractTarFromReader(r, destDir)
 		})
 	}
-	// Not a container: decompress (if codec != "") and write the result as
-	// a single file under its own name minus the codec suffix.
 	return withDecompressedSource(src, codec, func(r io.Reader) error {
 		target := filepath.Join(destDir, stripCodecSuffix(assetName, codec))
 		return streamFile(r, target, execMode)
@@ -166,21 +147,13 @@ func safeJoin(destDir, name string) (string, error) {
 	return target, nil
 }
 
-// withinDir reports whether clean (an already-cleaned path) is destDir itself
-// or lives under it.
 func withinDir(clean, destDir string) bool {
 	cleanDest := filepath.Clean(destDir)
 	return clean == cleanDest || strings.HasPrefix(clean, cleanDest+string(os.PathSeparator))
 }
 
-// safeSymlinkTarget validates that a tar entry's symlink target can't be used
-// to write outside destDir. safeJoin only checks the symlink's own path
-// (hdr.Name); nothing constrains hdr.Linkname otherwise, so a crafted archive
-// could point a symlink at an arbitrary absolute path, or a relative path that
-// escapes destDir via "..", and a later entry (or the extracted content itself)
-// that writes through that symlink would land outside the extract dir entirely.
-// A relative symlink target is resolved against the symlink's own directory,
-// matching normal symlink semantics, not against destDir.
+// safeJoin checks only the symlink's own path, so a crafted Linkname, absolute or escaping by "..", could let a later
+// write land outside destDir. A relative target resolves against the symlink's own directory.
 func safeSymlinkTarget(destDir, target, linkname string) error {
 	if filepath.IsAbs(linkname) {
 		return fmt.Errorf("symlink target is absolute: %s", linkname)
@@ -233,10 +206,7 @@ func extractTarFromReader(r io.Reader, destDir string) error {
 	}
 }
 
-// containerEntry is what extractContainerEntry needs from one archive entry,
-// normalized so zip and 7z (whose *File types share this shape but no common
-// interface — Name is a field, not a method, on both) can share one
-// extraction loop instead of each duplicating it.
+// zip's and 7z's *File types share this shape but no interface.
 type containerEntry struct {
 	name string
 	mode os.FileMode
@@ -244,9 +214,6 @@ type containerEntry struct {
 	open func() (io.ReadCloser, error)
 }
 
-// extractArchive closes closer once every file has been adapted (the one bit
-// of type-specific glue zip/7z still need, since they share no interface)
-// and written into destDir.
 func extractArchive[F any](destDir string, closer io.Closer, files []F, adapt func(F) containerEntry) error {
 	defer func() { _ = closer.Close() }()
 	for _, f := range files {
@@ -278,14 +245,11 @@ func extractContainerEntry(destDir, name string, isDir bool, mode os.FileMode, o
 	return err
 }
 
-// zipEntry maps a *zip.File onto containerEntry — split out from
-// extractZipPackage so it's callable on a directly-constructed *zip.File in
-// tests, with no real archive needed.
+// zipEntry is split out so a test can call it on a constructed *zip.File.
 func zipEntry(f *zip.File) containerEntry {
 	return containerEntry{f.Name, f.Mode(), f.FileInfo().IsDir(), f.Open}
 }
 
-// sevenZipEntry is zipEntry's counterpart for *sevenzip.File.
 func sevenZipEntry(f *sevenzip.File) containerEntry {
 	return containerEntry{f.Name, f.Mode(), f.FileInfo().IsDir(), f.Open}
 }

@@ -2,23 +2,15 @@ package config
 
 import "strings"
 
-// The two questions a typed term can put to a name, the same in every command
-// (and the same two wut asks, so a name behaves alike in both): a command that
-// acts asks whether this is the name, and a command that reads asks whether it
-// starts one of the name's words.
+// A command that acts asks whether a term is the name; a command that reads asks whether it starts one of its words.
 
-// SameName is an acting command's question: add, remove, sync and info take a
-// name as typed, never part of one. Case aside, nothing is normalised, so two
-// spellings of a name are two names — a registry that wants both states both.
+// SameName takes a name as typed, never part of one. Only case is ignored, so two spellings are two names.
 func SameName(name, term string) bool {
 	return term != "" && strings.EqualFold(name, term)
 }
 
-// WordStartsWith is a reading command's question: what was typed starts a word
-// of the name, a word being what sits between anything that is not a letter or
-// a digit. "go" finds "golang", "go-task" and "owner/golang", and never
-// "cargo". The term is taken as typed, its own separators included, so
-// "lm-studio" finds "lm-studio" and "studio" does not find "lmstudio".
+// WordStartsWith reports whether term starts a word of name, words being split by anything not a letter or digit: "go"
+// finds "go-task" and never "cargo". The term keeps its own separators, so "studio" does not find "lmstudio".
 func WordStartsWith(name, term string) bool {
 	n, t := strings.ToLower(name), strings.ToLower(term)
 	if t == "" {

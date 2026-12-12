@@ -157,10 +157,7 @@ func TestRunRemove_DryRunShowsGateTable(t *testing.T) {
 	}
 }
 
-// TestRunUninstall_RefusesGitbinItself: gitbin is never one of its own packages,
-// so naming it is a failure said of the verb asked for — not "not installed",
-// which reads as though adding it were the next step — and the packages named
-// beside it are still removed.
+// Naming gitbin fails as the verb asked for, not as "not installed", and the packages beside it are still removed.
 func TestRunUninstall_RefusesGitbinItself(t *testing.T) {
 	withHome(t)
 	setYes(true)
@@ -183,8 +180,7 @@ func TestRunUninstall_RefusesGitbinItself(t *testing.T) {
 		if !strings.Contains(out, refusal) {
 			t.Errorf("remove %v: no refusal in:\n%s", args, out)
 		}
-		// alone, the line is the whole run; the failed table is for a run
-		// that had other packages to get through
+		// alone, the line is the whole run
 		if alone := len(args) == 1; alone && out != refusal {
 			t.Errorf("remove %v: expected the single refusal line, got:\n%s", args, out)
 		} else if !alone && !strings.Contains(out, "1 package(s) failed") {

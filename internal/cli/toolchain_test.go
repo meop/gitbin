@@ -21,8 +21,6 @@ import (
 
 const fakeMalletBody = "#!/bin/sh\necho the fake mallet\n"
 
-// fakeWedgeArchive builds a release archive for the current platform
-// holding wedge's files, mallet's being body.
 func fakeWedgeArchive(t *testing.T, r golievendored.Release, body string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -57,8 +55,7 @@ func fakeWedgeArchive(t *testing.T, r golievendored.Release, body string) []byte
 	return buf.Bytes()
 }
 
-// pointWedgeAt points golie at a release page, unsigned: the signature check
-// is golie's, and tested there
+// the signature check is golie's, and tested there
 func pointWedgeAt(t *testing.T, url string) {
 	t.Helper()
 	origURL, origKey := wedge.ReleasesURL, wedge.Key
@@ -66,9 +63,8 @@ func pointWedgeAt(t *testing.T, url string) {
 	t.Cleanup(func() { wedge.ReleasesURL, wedge.Key = origURL, origKey })
 }
 
-// serveWedgeRelease stands up wedge's release page with version as its
-// latest, mallet in it being body, and points golie at it. It returns the
-// count of archive downloads.
+// serveWedgeRelease stands up wedge's release page with version as latest and points golie at it. It returns the count
+// of archive downloads.
 func serveWedgeRelease(t *testing.T, version, body string) *int {
 	t.Helper()
 	r, err := wedge.Here()
@@ -101,9 +97,6 @@ func TestSyncWedge_PropagatesFetchError(t *testing.T) {
 	}
 }
 
-// TestSyncWedge_VendorsTheLatestOnceAndThenStaysOffline covers the real
-// path: no mallet yet, so syncWedge downloads wedge's latest for this
-// platform into ShimDir; after that, it uses what is there and asks nothing.
 func TestSyncWedge_VendorsTheLatestOnceAndThenStaysOffline(t *testing.T) {
 	withHome(t)
 	fetches := serveWedgeRelease(t, "1.0.0", fakeMalletBody)
@@ -128,9 +121,7 @@ func TestSyncWedge_VendorsTheLatestOnceAndThenStaysOffline(t *testing.T) {
 	}
 }
 
-// TestRefreshWedge_MovesToTheLatestAndLeavesNothingElse: a refresh takes
-// wedge's latest, and the directory ends up holding that release and nothing
-// else — no file an older release shipped, nothing left of the fetch.
+// A refresh leaves the directory holding the latest release and nothing else.
 func TestRefreshWedge_MovesToTheLatestAndLeavesNothingElse(t *testing.T) {
 	withHome(t)
 	serveWedgeRelease(t, "1.0.0", fakeMalletBody)
@@ -167,8 +158,7 @@ func TestRefreshWedge_MovesToTheLatestAndLeavesNothingElse(t *testing.T) {
 	}
 }
 
-// TestSyncWedge_DryRunWritesNothing: a dry run is about the command the user
-// asked for, and vendoring the toolchain to preview it would be a real write.
+// Vendoring the toolchain to preview a command would be a real write.
 func TestSyncWedge_DryRunWritesNothing(t *testing.T) {
 	withHome(t)
 	pointWedgeAt(t, faketool.Unreachable(t))

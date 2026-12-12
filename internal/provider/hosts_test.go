@@ -49,7 +49,6 @@ func TestHosts_LookupOrder(t *testing.T) {
 		t.Errorf("a known host is never probed: %v", p.Calls())
 	}
 
-	// only then is the host asked
 	got, err := h.Provider(ctx, "ghe.example.com", "o/r")
 	if err != nil || got != provider.GitHub {
 		t.Errorf("ghe.example.com: %q, %v; want a probe to find github", got, err)
@@ -207,8 +206,7 @@ func TestHosts_RememberKeepsNoHostTheRegistryStates(t *testing.T) {
 	}
 }
 
-// TestHosts_ConflictedHostIsUnusable: a host the registry's files disagree on is
-// neither known nor ordered, not even when the manifest states it, is never
+// A host the registry's files disagree on is neither known nor ordered, even when the manifest states it, is never
 // probed, and any use of it reports the conflict.
 func TestHosts_ConflictedHostIsUnusable(t *testing.T) {
 	p := fakegh.NewProbe()
@@ -242,8 +240,7 @@ func TestHosts_ConflictedHostIsUnusable(t *testing.T) {
 	}
 }
 
-// a host with a token of its own is probed with it, and that host alone, so a private instance can be found
-// after `auth login <host>`; any other host is probed anonymously
+// a host's own token is used to probe it, and that host alone; any other host is probed anonymously
 func TestProbe_UsesTheHostsOwnSavedToken(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GITBIN_TEST_HOME", dir)

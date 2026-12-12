@@ -12,10 +12,8 @@ func TestBinShimName(t *testing.T) {
 		binName string
 		want    string
 	}{
-		// unpinned: default shim name == bin name as-is
 		{"fzf", "fzf", "fzf"},
 		{"codex", "codex-x86_64-unknown-linux-musl", "codex-x86_64-unknown-linux-musl"},
-		// pinned: version appended
 		{"fzf@0.70.0", "fzf", "fzf@0.70.0"},
 		{"codex@0.133.0", "codex-x86_64-unknown-linux-musl", "codex-x86_64-unknown-linux-musl@0.133.0"},
 	}

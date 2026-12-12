@@ -20,7 +20,7 @@ func sumOf(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// installEnv is a home with the wedge and its mallet in place, and -y, for an add.
+// installEnv is a home with wedge in place, and -y.
 func installEnv(t *testing.T) *sourcesEnv {
 	t.Helper()
 	e := newSourcesEnv(t)

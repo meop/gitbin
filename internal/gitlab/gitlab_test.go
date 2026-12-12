@@ -454,8 +454,7 @@ func TestDownloadAsset_ExactNameBeforeGlob(t *testing.T) {
 	}
 }
 
-// asked counts the requests a fake was given: tag queries, release lists, which are never asked, and the permalinks
-// that are the single-request lookups of the latest
+// asked counts tag queries, release lists (never asked) and permalinks.
 func asked(s *fakegitlab.Server) (tags, lists, permalinks int) {
 	for _, c := range s.Calls() {
 		switch {

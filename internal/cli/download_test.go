@@ -23,10 +23,7 @@ func TestRunDownload_NoGH(t *testing.T) {
 	}
 }
 
-// TestRunDownload_FailsWhenLockHeld guards download's fix for a stale-shim-
-// style gap: it writes into the same shared release cache add/sync use, but
-// unlike them never took the process lock, so two writers (or a concurrent
-// add/sync) could race on the same cache file. Now it does.
+// download writes into the shared release cache, so it takes the process lock.
 func TestRunDownload_FailsWhenLockHeld(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})
@@ -42,11 +39,6 @@ func TestRunDownload_FailsWhenLockHeld(t *testing.T) {
 	}
 }
 
-// TestVerifyAssetDigest_Mismatch guards download's fix for a second gap
-// alongside the missing lock: it had --skip-hash-check wired into cmdOptions
-// but never actually checked a digest anywhere, unlike add/sync's
-// extractOverlay (helpers.go), which verifies every asset before extracting.
-// download now shares the same verifyAssetDigest guard.
 func TestVerifyAssetDigest_Mismatch(t *testing.T) {
 	skipHashCheck = false
 	defer func() { skipHashCheck = false }()
@@ -79,8 +71,7 @@ func TestVerifyAssetDigest_NoDigestReported(t *testing.T) {
 	skipHashCheck = false
 	defer func() { skipHashCheck = false }()
 
-	// Nonexistent path: proves the empty-digest case returns before ever
-	// touching the filesystem, rather than merely failing to open it.
+	// A nonexistent path shows the empty digest returns before touching the filesystem.
 	if err := verifyAssetDigest("", filepath.Join(t.TempDir(), "missing.tar.gz")); err != nil {
 		t.Fatalf("unexpected error when the release reports no digest: %v", err)
 	}
@@ -90,8 +81,6 @@ func TestVerifyAssetDigest_SkipHashCheck(t *testing.T) {
 	skipHashCheck = true
 	defer func() { skipHashCheck = false }()
 
-	// Same as above: a bad digest against a nonexistent path would fail
-	// verification if it ran at all, so a nil error proves the skip.
 	badDigest := "sha256:" + strings.Repeat("0", 64)
 	if err := verifyAssetDigest(badDigest, filepath.Join(t.TempDir(), "missing.tar.gz")); err != nil {
 		t.Fatalf("unexpected error with skipHashCheck set: %v", err)

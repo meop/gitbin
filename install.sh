@@ -19,8 +19,7 @@ case "$OS" in
   *) echo "Unsupported OS: $OS"; exit 1 ;;
 esac
 
-# every request is a plain page or release download: no GitHub API, so no rate
-# limit and no token
+# plain page and release downloads only: no GitHub API, so no rate limit and no token
 fetch() {
   curl --fail-with-body --location --no-progress-meter "$@"
 }
@@ -33,7 +32,6 @@ sha256_of() {
   fi
 }
 
-# the newest release is where the release page's "latest" address redirects to
 echo "Fetching latest gitbin release: github.com/$GITBIN_REPO"
 TAG=$(fetch --output /dev/null --write-out '%{url_effective}' --url "$RELEASES/latest")
 TAG=${TAG##*/}
@@ -51,8 +49,6 @@ echo "  downloading $RELEASES/download/$TAG/$ASSET"
 fetch --output "$TMP/$ASSET" --url "$RELEASES/download/$TAG/$ASSET"
 fetch --output "$TMP/SHA256SUMS" --url "$RELEASES/download/$TAG/SHA256SUMS"
 
-# the archive is checked against the release's own checksum manifest before
-# anything in it is used
 WANT=$(grep " $ASSET\$" "$TMP/SHA256SUMS" | cut -d' ' -f1)
 GOT=$(sha256_of "$TMP/$ASSET")
 if [ -z "$WANT" ] || [ "$WANT" != "$GOT" ]; then

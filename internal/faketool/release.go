@@ -9,10 +9,9 @@ import (
 	"testing"
 )
 
-// Release stands up a release page as GitHub serves one: "latest" redirects
-// to the tag "v"+version, and download/v<version>/<name> serves each of
-// files. It returns the page's URL with a trailing slash, and a count of the
-// downloads of any file but sums.
+// Release stands up a release page as GitHub serves one: "latest" redirects to "v"+version, and
+// download/v<version>/<name> serves files. It returns the URL with a trailing slash and a count of the downloads of
+// any file but sums.
 func Release(t testing.TB, version string, files map[string][]byte, sums string) (string, *int) {
 	t.Helper()
 	fetches := 0
@@ -43,9 +42,7 @@ func Sums(files map[string][]byte) []byte {
 	return out
 }
 
-// Unreachable is a URL with nothing listening, with a trailing slash: a test
-// that points a release page at it proves nothing asked that page anything,
-// since any request would fail.
+// Unreachable is a URL with nothing listening, with a trailing slash, so any request to it fails.
 func Unreachable(t testing.TB) string {
 	t.Helper()
 	srv := httptest.NewServer(nil)

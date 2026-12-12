@@ -54,8 +54,7 @@ func fakeStdin(t *testing.T, input string) {
 	_ = w.Close()
 }
 
-// hostBin is name as a discovered binary carries it: FindBins reports the file
-// as it is on disk, so on windows it ends in .exe.
+// hostBin is name as FindBins reports it, with .exe on windows.
 func hostBin(name string) string {
 	if runtime.GOOS == "windows" {
 		return name + ".exe"
@@ -119,9 +118,7 @@ func TestFindBins_Multiple(t *testing.T) {
 
 func TestFindBins_ReturnsAllExecutables(t *testing.T) {
 	dir := t.TempDir()
-	// FindBins is pure discovery — no name filter — so binaries that don't echo
-	// the package name (llama-cli, rpc-server for "llama.cpp") are all returned;
-	// ranking happens later in SelectBins.
+	// FindBins has no name filter, so binaries that don't echo the package name are returned too.
 	writeFakeBinary(t, dir, "llama-cli")
 	writeFakeBinary(t, dir, "llama-server")
 	writeFakeBinary(t, dir, "rpc-server")
@@ -134,8 +131,7 @@ func TestFindBins_ReturnsAllExecutables(t *testing.T) {
 func TestFindBins_ExcludesSharedLibrary(t *testing.T) {
 	dir := t.TempDir()
 	writeFakeBinary(t, dir, "foo")
-	// A shared library carries ELF/Mach-O magic too, but must not be offered as
-	// a bin. (On Windows the .exe-suffix rule already excludes it.)
+	// A shared library carries ELF/Mach-O magic too.
 	soName := "libfoo.so"
 	if runtime.GOOS == "darwin" {
 		soName = "libfoo.dylib"
@@ -210,8 +206,8 @@ func TestNameStem(t *testing.T) {
 }
 
 func TestSelectBins_PreferredShortList(t *testing.T) {
-	// stem "uv": uv/uvx (no delimiter after the stem) preferred, uv-toolchain (delimited) hidden.
-	fakeStdin(t, "\n") // empty selects all preferred, not the hidden uv-toolchain
+	// stem "uv": uv and uvx preferred, the delimited uv-toolchain hidden; empty selects all preferred
+	fakeStdin(t, "\n")
 	c := []BinCandidate{{BinName: "uv"}, {BinName: "uvx"}, {BinName: "uv-toolchain"}}
 	got, err := SelectBins(c, "uv")
 	if err != nil || len(got) != 2 {
@@ -225,8 +221,6 @@ func TestSelectBins_PreferredShortList(t *testing.T) {
 }
 
 func TestRankBins_StemBoundary(t *testing.T) {
-	// stem "ast" (ast-grep) must not match "toast" — a plain strings.Contains
-	// would, since "toast" contains "ast" as a substring.
 	preferred, hidden := rankBins([]BinCandidate{{BinName: "ast"}, {BinName: "toast"}}, "ast-grep")
 	if len(preferred) != 1 || preferred[0].BinName != "ast" {
 		t.Errorf("expected [ast] preferred, got %v", preferred)
@@ -236,7 +230,6 @@ func TestRankBins_StemBoundary(t *testing.T) {
 	}
 }
 
-// A sibling binary with no delimiter (uvx, npx-style) still counts as a prefix match.
 func TestRankBins_PrefixNoDelimiter(t *testing.T) {
 	preferred, hidden := rankBins([]BinCandidate{{BinName: "uv"}, {BinName: "uvx"}}, "uv")
 	if len(preferred) != 2 || len(hidden) != 0 {
@@ -244,8 +237,7 @@ func TestRankBins_PrefixNoDelimiter(t *testing.T) {
 	}
 }
 
-// A delimiter right after the stem (llama-cli under stem "llama") makes it a
-// distinct sibling tool, not the same binary — hidden, none preferred, no fallback.
+// A delimiter right after the stem makes a distinct sibling tool: all hidden, with no fallback.
 func TestRankBins_DelimitedSuffixAllHidden(t *testing.T) {
 	preferred, hidden := rankBins([]BinCandidate{{BinName: "llama-cli"}, {BinName: "llama-server"}}, "llama.cpp")
 	if len(preferred) != 0 {
@@ -257,7 +249,7 @@ func TestRankBins_DelimitedSuffixAllHidden(t *testing.T) {
 }
 
 func TestSelectBins_ShowMoreRevealsHidden(t *testing.T) {
-	// Pick "show more" (index 3 = after the two preferred), then uv-toolchain (3) from the full list.
+	// "show more" is index 3, after the two preferred, then uv-toolchain is 3 of the full list.
 	fakeStdin(t, "3\n3\n")
 	c := []BinCandidate{{BinName: "uv"}, {BinName: "uvx"}, {BinName: "uv-toolchain"}}
 	got, err := SelectBins(c, "uv")
@@ -266,16 +258,13 @@ func TestSelectBins_ShowMoreRevealsHidden(t *testing.T) {
 	}
 }
 
-// TestSelectBins_PromptLabelAndBlank guards the prompt UX: when a selection
-// menu interrupts a stream of progress output (e.g. during `up`), it gets
-// exactly one blank line before it and names the package it belongs to, and
-// the progress after the answer resumes on the line right below it.
+// A menu interrupting progress output gets one blank line before it and names its package, and progress resumes right
+// below the answer.
 func TestSelectBins_PromptLabelAndBlank(t *testing.T) {
 	fakeStdin(t, "1\n")
 	var buf bytes.Buffer
 	ui.SetOutput(&buf)
 	t.Cleanup(func() { ui.SetOutput(os.Stdout) })
-	// Prior progress output so the deferred Break is not a no-op.
 	ui.Out("caddy: found bin [caddy.exe]")
 	c := []BinCandidate{{BinName: "codex-command-runner"}, {BinName: "codex-windows-sandbox-setup"}, {BinName: "codex"}}
 	if _, err := SelectBins(c, "codex"); err != nil {
@@ -285,16 +274,12 @@ func TestSelectBins_PromptLabelAndBlank(t *testing.T) {
 	if !strings.Contains(buf.String(), "caddy.exe]\n\ncodex: choose bin(s)\n") {
 		t.Errorf("missing blank line and/or label before menu:\n%q", buf.String())
 	}
-	// In the buffer the user's echoed Enter is absent, so output right below
-	// the answer shows as the prompt line running straight into "uv".
+	// The echoed Enter is absent from the buffer, so the next line runs straight into the prompt.
 	if !strings.Contains(buf.String(), "): uv: found bin [uv.exe]") {
 		t.Errorf("output after the answer is not right below it:\n%q", buf.String())
 	}
 }
 
-// TestPromptBinNames_LabelInHeader guards that the rename-conflict prompt, which
-// shares the tight sync/install loops with the selection menu, also names its
-// package so it is identifiable when it interrupts a progress stream.
 func TestPromptBinNames_LabelInHeader(t *testing.T) {
 	fakeStdin(t, "bun-new\n")
 	var buf bytes.Buffer
@@ -607,8 +592,7 @@ func TestPromptBinNames_Conflict_AllConflict_MandatoryRename(t *testing.T) {
 }
 
 func TestPromptBinNames_Conflict_Duplicate_MandatoryRename(t *testing.T) {
-	// item 1 "bun" is first seen → not conflict; item 2 "bun" is duplicate → mandatory rename
-	// empty additional prompt → only item 2 renamed
+	// the second "bun" is a duplicate and must be renamed; nothing else is
 	fakeStdin(t, "\nbun-b\n")
 	result, err := PromptBinNames(
 		[]string{"bun", "bin/bun"},

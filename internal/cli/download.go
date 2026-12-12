@@ -49,10 +49,7 @@ func runDownload(cmd *cobra.Command, args []string) error {
 		chosen  provider.Asset
 	}
 
-	// resolved is the parallel phase's output: the network fetch plus scored
-	// asset candidates. Picking among ambiguous candidates may prompt, so it is
-	// deferred to a sequential phase — interactive prompts must never run inside
-	// parallel workers (interleaved menus, racy stdin, shared ui state).
+	// Picking may prompt, so it waits for a sequential phase: prompts must never run inside parallel workers.
 	type resolved struct {
 		job dlJob
 		ac  asset.AssetCandidates
@@ -108,9 +105,7 @@ func runDownload(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Gate: show what will be downloaded and let the user bail before any asset
-	// prompt or download. Assets aren't chosen until after opt-in, so no asset
-	// column.
+	// The gate comes before any asset prompt or download, so it has no asset column.
 	introRows := make([][]string, 0, len(pending))
 	for _, p := range pending {
 		introRows = append(introRows, []string{p.job.name, config.NormalizeVersion(p.job.release.TagName), p.job.source})
@@ -119,8 +114,6 @@ func runDownload(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// After opt-in, resolve each asset, prompting only where ambiguous. A skipped
-	// package drops out.
 	var ready []dlJob
 	for _, p := range pending {
 		ui.StepEnd()
@@ -153,11 +146,7 @@ func runDownload(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Route through the same downloadAllAssets pool add/sync use rather than a
-	// separate one-off loop, so an asset already sitting in the cache from a
-	// prior add/sync/download is skipped instead of being unconditionally
-	// re-fetched and clobbered — GitHub release assets are immutable once
-	// published, so a forced re-download buys nothing.
+	// The shared pool skips an asset already cached: release assets are immutable once published.
 	var downloads []assetDownload
 	dests := make([]string, len(ready))
 	for i, r := range ready {

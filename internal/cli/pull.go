@@ -50,12 +50,8 @@ func runPull(cmd *cobra.Command, args []string) error {
 
 	syncResults, err := config.RefreshRegistry(func(source, path string) { fetching(config.RegistryLabel(source))(path) })
 	if syncResults == nil && err != nil {
-		// RefreshRegistry returns (nil, err) only when it can't even load settings
-		// to find the configured sources — nothing to range over below, so
-		// without this check the command would silently exit 0 with no output.
-		// In every other case each source's own result carries its own error,
-		// which the loop below already surfaces per-source; this top-level err
-		// is otherwise redundant with those.
+		// RefreshRegistry returns (nil, err) only when it cannot load settings; otherwise each source's result carries its own
+		// error. Without this the command would exit 0 silently.
 		ui.Fail("%v", err)
 		return errSilent
 	}

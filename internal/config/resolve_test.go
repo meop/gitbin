@@ -100,7 +100,7 @@ func TestLookupSources_ManifestBuiltinsAndRegistry(t *testing.T) {
 		{"rg", []string{"github.com/BurntSushi/ripgrep"}},
 		// from the built-in names
 		{"gh", []string{"github.com/cli/cli"}},
-		// a bare name nobody holds is nobody's: there is no lookup on a host to fall back to
+		// a bare name nobody holds has no host lookup to fall back to
 		{"unknowntool", nil},
 		// a name two files give with different sources has both, once each
 		{"two", []string{"github.com/a/two", "git.example.org/b/two"}},
@@ -147,7 +147,7 @@ func TestCanonicalName(t *testing.T) {
 		{"ripgrep", "rg"},
 		{"RipGrep", "rg"},
 		{"RG", "rg"},
-		// a key wins over an alias of the same spelling, and of two entries claiming an alias the first sorted does
+		// a key wins over an alias of the same spelling; of two entries claiming an alias, the first sorted does
 		{"bottom", "btm"},
 		// part of a name is not a name, and neither is a second spelling of one
 		{"rip", "rip"},

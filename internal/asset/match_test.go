@@ -31,12 +31,12 @@ func TestHasRecognizedExt(t *testing.T) {
 		{"tool-0.1.0-linux-amd64.tar.bz2", true},
 		{"tool-linux-amd64.gz", true}, // bare compression, no tar
 		{"shfmt_v3.13.1_windows_amd64.exe", true},
-		// bare names with no extension at all — real shfmt/jq release shape
+		// bare names with no extension at all
 		{"shfmt_v3.13.1_linux_amd64", false},
 		{"jq-linux-amd64", false},
-		// nothing gitbin knows how to unpack or run directly
-		{"tool-linux-amd64.tar.Z", false},  // legacy Unix compress: not decoded
-		{"tool-linux-amd64.tar.lz", false}, // lzip: not decoded
+		// nothing gitbin can unpack or run directly
+		{"tool-linux-amd64.tar.Z", false},
+		{"tool-linux-amd64.tar.lz", false},
 		{"fzf-0.56.0-linux_amd64.tar.gz.sha256", false},
 		{"fzf-0.56.0.deb", false},
 		{"checksums.txt", false},
@@ -73,13 +73,7 @@ func TestHasUnknownExt(t *testing.T) {
 	}
 }
 
-// TestSelectAssetAuto_JunkLosesOnScoreAlone confirms nothing needs to
-// pre-filter checksums/docs/source-tarballs by name: a real binary already
-// out-scores them (pkgName + OS/arch + recognized-extension match), so they
-// never make it into the auto-selected or compatible/best set. A checksum
-// sidecar in particular would otherwise *tie* the real binary's score (same
-// pkgName, same OS/arch tokens) if hasRecognizedExt didn't exist — sidecars
-// don't end in a recognized extension, so they lose that point.
+// A checksum sidecar would tie the binary on pkgName and OS/arch but for hasRecognizedExt.
 func TestSelectAssetAuto_JunkLosesOnScoreAlone(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("platform-specific test")
@@ -134,8 +128,7 @@ func TestSelectAsset_PlatformMatch(t *testing.T) {
 	}
 }
 
-// An unrecognized-OS build (no distro alias) is still offered, just never
-// auto-picked, while a "win"-tagged one is excluded outright.
+// An unrecognized-OS build is offered but never auto-picked; a "win"-tagged one is excluded.
 func TestSelectAsset_ExcludesAbbreviatedOtherOS(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("platform-specific test")
@@ -176,15 +169,6 @@ func TestTokenize(t *testing.T) {
 	}
 }
 
-// TestScoreAsset_PlatformDetection guards the same cases TestContainsAnyOf
-// used to cover under the old boundary-substring matcher, now against
-// scoreAsset's exact-token-with-digit-trim matcher (see tokenEquals). Several
-// of these ("mac" not matching inside "cmake", "win" not matching inside
-// "darwin"/"kotlin") are safer under this design by construction — token
-// equality never does substring containment at all — but "win32"/"win64"
-// matching the "win" alias and "claude-win32_x64.zip" (two different
-// delimiters straddling the same token) still need to work, and did, via
-// looseTokenize's coarse-then-fallback tiering (see its comment).
 func TestScoreAsset_PlatformDetection(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -206,16 +190,14 @@ func TestScoreAsset_PlatformDetection(t *testing.T) {
 		{"bottom_i686-pc-windows-msvc.zip", false, false},
 		// "win" must not match inside "darwin".
 		{"tool-darwin-arm64.tar.gz", false, false},
-		// llama.cpp names its Windows builds "win", not "windows".
+		// Windows builds tagged "win", not "windows".
 		{"llama-b1-bin-win-cuda-12.4-x64.zip", false, true},
-		// "win32"/"win64" sanitize to "win" via digit-trim, and survive the
-		// mixed "-" then "_" delimiters straddling them.
+		// "win32" digit-trims to "win" across mixed "-" and "_" delimiters.
 		{"claude-win32_x64.zip", false, true},
 		{"tool-bin-win64-cuda.zip", false, false},
 		// "lin" must not match inside "kotlin"/"berlin".
 		{"tool-kotlin-plugin-amd64.tar.gz", false, true},
-		// llama.cpp names its Linux builds "ubuntu", which gitbin has no alias
-		// for — osNames intentionally doesn't enumerate distros.
+		// osNames has no distro aliases.
 		{"llama-b1-bin-ubuntu-x64.tar.gz", false, true},
 	}
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
@@ -262,9 +244,7 @@ func TestMatchByHint_CrossVersion(t *testing.T) {
 }
 
 func TestMatchByHint_MultipleMatches(t *testing.T) {
-	// Two differently-cased asset names that tokenize identically (Tokenize
-	// lowercases) — both an exact match for the hint, genuinely ambiguous
-	// regardless of newVersion (an exact match never even consults it).
+	// Tokenize lowercases, so both are an exact match: ambiguous whatever newVersion is.
 	candidates := []provider.Asset{
 		{Name: "tool-linux-amd64.tar.gz", Size: 100},
 		{Name: "Tool-Linux-AMD64.tar.gz", Size: 100},
@@ -275,11 +255,7 @@ func TestMatchByHint_MultipleMatches(t *testing.T) {
 	}
 }
 
-// TestMatchByHint_BuildNumberPrefix guards the llama.cpp case: a "b<n>"
-// build-number token (not "v"-prefixed, so isVersionToken never recognized
-// it) was compared for exact equality and never matched across versions,
-// forcing a full asset reprompt on every sync even though nothing about the
-// user's prior selection had actually changed.
+// A "b<n>" build-number token must match across versions.
 func TestMatchByHint_BuildNumberPrefix(t *testing.T) {
 	candidates := []provider.Asset{
 		{Name: "llama-b2345-bin-ubuntu-x64.zip", Size: 100},
@@ -294,10 +270,7 @@ func TestMatchByHint_BuildNumberPrefix(t *testing.T) {
 	}
 }
 
-// TestMatchByHint_VersionMismatch_NoMatch guards a packaging inconsistency:
-// the differing token looks like a version bump in shape (same "b" prefix,
-// digits differ), but its embedded version isn't the release actually being
-// resolved. That must not be silently accepted.
+// A bump-shaped token whose version is not the release's is a packaging inconsistency, not a match.
 func TestMatchByHint_VersionMismatch_NoMatch(t *testing.T) {
 	candidates := []provider.Asset{
 		{Name: "llama-b2346-bin-ubuntu-x64.zip", Size: 100},
@@ -308,10 +281,6 @@ func TestMatchByHint_VersionMismatch_NoMatch(t *testing.T) {
 	}
 }
 
-// TestMatchByHint_TokenOrderIndependent guards that a hint still resolves
-// when the differing (version-bumped) token isn't the last-differing one
-// positionally relative to how the platform tokens happen to be scanned —
-// matching is order-independent, not just tolerant of the version position.
 func TestMatchByHint_TokenOrderIndependent(t *testing.T) {
 	candidates := []provider.Asset{
 		{Name: "tool-linux-b200-amd64.tar.gz", Size: 100},
@@ -373,9 +342,7 @@ func TestScoreAsset_HasNegative(t *testing.T) {
 	}
 }
 
-// dprint's release names its Android builds x86_64-linux-android, beside
-// x86_64-unknown-linux-gnu: on Linux the Android one tied and won. iOS and Apple's other
-// mobile systems are kept off macOS the same way.
+// An Android build also names linux (x86_64-linux-android) and must not tie the desktop one.
 func TestSelectAssetAuto_MobileBuildsAreNotDesktop(t *testing.T) {
 	assets := []provider.Asset{
 		{Name: "dprint-x86_64-linux-android.zip", Size: 100},
@@ -423,7 +390,7 @@ func TestSelectAssetAuto_MobileBuildsAreNotDesktop(t *testing.T) {
 	}
 }
 
-// covers hosts osNames/archNames has no entry for (e.g. freebsd, loong64)
+// hosts with no osNames/archNames entry
 func TestScoreAssetForHost_UnlistedHost(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -469,8 +436,6 @@ func TestSelectAssetAuto_SingleCompatible(t *testing.T) {
 	}
 }
 
-// TestSelectAssetAuto_BareBinaries covers shfmt's real release shape: no
-// archives at all, just a bare per-platform binary (with .exe on Windows).
 func TestSelectAssetAuto_BareBinaries(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("platform-specific test")
@@ -494,14 +459,7 @@ func TestSelectAssetAuto_BareBinaries(t *testing.T) {
 	}
 }
 
-// TestSelectAssetAuto_PrefersCanonicalAlias covers osNames/archNames'
-// positional weighting: "amd64" (index 0 of archNames["amd64"]) and "x64"
-// (index 2) both flatten to the same active score (arch match is a boolean,
-// not a magnitude — a same-repo sibling with the "better" spelling must never
-// outscore and exclude the real binary), so this is a genuine tie and both
-// land in Compatible. aliasWeight only breaks the tie in ordering, listing
-// the canonical spelling first, rather than auto-selecting between two real
-// candidates the user never got a chance to see.
+// Alias spelling only orders a real tie: a better-spelled sibling must never outscore and exclude the real binary.
 func TestSelectAssetAuto_PrefersCanonicalAlias(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("platform-specific test")
@@ -526,9 +484,7 @@ func TestSelectAssetAuto_MultipleCompatible(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("platform-specific test")
 	}
-	// "-a"/"-b" are genuinely arbitrary — nothing in scoreAsset or
-	// secondaryScore weighs them, so these two truly tie and must prompt,
-	// unlike a canonical-vs-alias pair (see PrefersCanonicalAlias above).
+	// nothing weighs "-a"/"-b", so these truly tie and must prompt
 	assets := []provider.Asset{
 		{Name: "tool-linux-amd64-a.tar.gz", Size: 100},
 		{Name: "tool-linux-amd64-b.tar.gz", Size: 100},
@@ -617,12 +573,7 @@ func TestSelectAssetAuto_WrongPlatformIsNotNothingScored(t *testing.T) {
 	}
 }
 
-// TestSelectAssetAuto_NothingScoredReturnsError guards against dumping an
-// entire release's asset list (a monorepo release can ship 150+) on the user
-// when not one of them scored any signal at all — pkgName didn't match, and
-// nothing suggests a platform, archive, or binary either. That's gitbin's
-// heuristics coming up empty, not a real choice for the user to make, so it
-// reports the same "no compatible assets" error as an empty release instead.
+// A release where nothing scores any signal reports no compatible assets, rather than listing everything.
 func TestSelectAssetAuto_NothingScoredReturnsError(t *testing.T) {
 	assets := []provider.Asset{
 		{Name: "readme.txt", Size: 100},
@@ -701,8 +652,7 @@ func TestPromptWithShowMore_ShowMore_Empty_SelectsFirst(t *testing.T) {
 	}
 }
 
-// TestPromptFromCandidates_Label guards that the single-asset prompt names its
-// package when it has no preceding context line (sync/download/upgrade).
+// The single-asset prompt names its package when no context line precedes it.
 func TestPromptFromCandidates_Label(t *testing.T) {
 	stdinPipe(t, "\n")
 	var buf bytes.Buffer
@@ -823,15 +773,13 @@ func TestTokensMatch(t *testing.T) {
 		{[]string{}, []string{}, "", true},
 		{nil, nil, "", true},
 		{[]string{"a"}, nil, "", false},
-		// A single differing pair is only forgiven when it looks like a
-		// version/build bump to newVersion — "b" vs "c" has no digits at all.
+		// A single differing pair is forgiven only as a bump to newVersion.
 		{[]string{"a", "b1"}, []string{"a", "b2"}, "2", true},
-		{[]string{"a", "b1"}, []string{"a", "b2"}, "3", false}, // bumps to some other version
+		{[]string{"a", "b1"}, []string{"a", "b2"}, "3", false},
 		{[]string{"a", "b1"}, []string{"a", "c1"}, "1", false},
 		// Order doesn't matter, only the multiset.
 		{[]string{"a", "b", "c1"}, []string{"c2", "b", "a"}, "2", true},
-		// More than one token differs — never forgiven, regardless of
-		// newVersion, even if each pair individually looks like a bump.
+		// More than one differing token is never forgiven.
 		{[]string{"a", "b1", "c1"}, []string{"a", "b2", "c2"}, "2", false},
 	}
 	for _, c := range cases {
@@ -848,12 +796,12 @@ func TestIsVersionBump(t *testing.T) {
 		want                 bool
 	}{
 		{"b1234", "b1245", "1245", true},
-		{"b1234", "b1245", "9999", false}, // bumped, but not to the release's own version
-		{"b1234", "b1234", "1234", false}, // identical isn't a "bump"
-		{"b1234", "v1245", "1245", false}, // non-digit shape differs
+		{"b1234", "b1245", "9999", false},
+		{"b1234", "b1234", "1234", false},
+		{"b1234", "v1245", "1245", false},
 		{"0.1.0", "0.2.0", "0.2.0", true},
 		{"v1.3.13", "v1.3.14", "1.3.14", true},
-		{"linux", "darwin", "", false}, // no digits at all
+		{"linux", "darwin", "", false},
 		{"b1234", "linux", "", false},
 	}
 	for _, c := range cases {
@@ -893,10 +841,8 @@ func TestIsKnownAliasToken(t *testing.T) {
 		{"amd64", true},
 		{"x86_64", true},
 		{"musl", true},
-		// gnullvm is the GNU family's LLVM-built Windows target.
 		{"gnullvm", true},
-		// win32/win64 sanitize to "win" once digits are stripped — not a
-		// substring or boundary check, an exact match against the stripped form.
+		// digit-trimmed to "win"
 		{"win32", true},
 		{"win64", true},
 		{"codex", false},
@@ -910,16 +856,8 @@ func TestIsKnownAliasToken(t *testing.T) {
 	}
 }
 
-// TestExtraTokenCount_BoundaryAndDelimiterAgnostic guards the exact cases
-// worked through by hand: pkgName and a platform alias should net zero extra
-// tokens regardless of which order they appear in or which delimiter
-// separates them — including "x86_64_codex", where "_" is the only delimiter
-// present at all. looseTokenize's greedy longest-match search always tries
-// "x86_64" whole before ever trying to split at its own internal "_", the
-// same way it recognizes "bottom_x86_64" (a real asset shape) whole — there's
-// no ambiguity to fall back on here, the longer known token always wins.
-// "amd64codex" glued with no delimiter at all is genuinely unrecognizable as
-// either, since no span of it (long or short) matches anything known.
+// pkgName and a platform alias net zero extra tokens in any order or delimiter, even "x86_64_codex"; "amd64codex"
+// has no delimiter and matches nothing.
 func TestExtraTokenCount_BoundaryAndDelimiterAgnostic(t *testing.T) {
 	cases := []struct {
 		name, pkgName string
@@ -938,36 +876,20 @@ func TestExtraTokenCount_BoundaryAndDelimiterAgnostic(t *testing.T) {
 	}
 }
 
-// TestExtraTokenCount_RepeatsCountOnce guards that a repeated leftover word
-// only counts once — same as a repeated pkgName/alias/version mention
-// doesn't earn (or cost) extra credit either.
 func TestExtraTokenCount_RepeatsCountOnce(t *testing.T) {
 	if got := scoreAsset("codex-foo-foo-x86_64-linux", "codex").extra; got != 1 {
 		t.Errorf("extra repeated leftover = %d, want 1", got)
 	}
 }
 
-// TestExtraTokenCount_PeriodDelimiter guards "." as a fallback split
-// delimiter alongside "_", for a name that glues pkgName directly to
-// something else with a period rather than a dash or underscore.
 func TestExtraTokenCount_PeriodDelimiter(t *testing.T) {
 	if got := scoreAsset("codex.app-x86_64-linux", "codex").extra; got != 1 {
 		t.Errorf("scoreAsset(%q).extra = %d, want 1 (just \"app\")", "codex.app-x86_64-linux", got)
 	}
 }
 
-// TestSelectAssetAuto_MonorepoSiblingTools is a compact reproduction of the
-// reported openai/codex bug: a monorepo release ships several tools under
-// one repo, each named "pkgname-<subtool>-<platform>", so a sibling tool's
-// asset also contains pkgName as a delimited token and ties the real
-// binary's *active* (name+os+arch+ext) score exactly — that tie is real and
-// stays a tie (all three remain in Compatible, requiring a choice, rather
-// than one being silently auto-installed). What changes is the order:
-// "other" (extraTokenCount) breaks the tie by preferring the name with fewer
-// non-pkgName, non-platform words, so the real "codex" binary sorts first —
-// the correct default — instead of losing an alphabetical coin flip to
-// "codex-app-server" (see git history for the real 150+-asset release this
-// was diagnosed against).
+// A monorepo sibling ("codex-app-server") ties the real binary's active score and stays a choice; fewer extra words sort
+// the real binary first.
 func TestSelectAssetAuto_MonorepoSiblingTools(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("platform-specific test")
@@ -1037,12 +959,10 @@ func TestToolMentioned(t *testing.T) {
 		want       bool
 	}{
 		{"tool-x86_64-pc-windows-gnu.zip", "gnu", true},
-		// gnullvm counts as the GNU family, under either delimiter.
 		{"tool-aarch64-pc-windows-gnullvm.zip", "gnu", true},
 		{"tool_aarch64_pc_windows_gnullvm.zip", "gnu", true},
 		{"tool-aarch64-pc-windows-gnullvm.zip", "msvc", false},
 		{"tool-aarch64-pc-windows-msvc.zip", "msvc", true},
-		// A bare substring is still not a mention.
 		{"tool-magnum-amd64.tar.gz", "gnu", false},
 		{"tool-linux-musl-amd64.tar.gz", "musl", true},
 	}
@@ -1063,19 +983,18 @@ func TestSecondaryScore_Linux(t *testing.T) {
 	}{
 		{"tool-linux-gnu-amd64.tar.gz", 17},  // gnu(+2) + tar.gz(+15)
 		{"tool-linux-musl-amd64.tar.gz", 16}, // musl(+1) + tar.gz(+15)
-		{"tool-linux-amd64.tar.gz", 18},      // unmarked(+3) + tar.gz(+15): the default build, above gnu and musl
-		// opencode ships both, and its musl build cannot run on a glibc host
+		{"tool-linux-amd64.tar.gz", 18},      // unmarked(+3) + tar.gz(+15): the default build
+		// a musl build cannot run on a glibc host
 		{"opencode-linux-x64.tar.gz", 18},      // unmarked(+3) + tar.gz(+15)
 		{"opencode-linux-x64-musl.tar.gz", 16}, // musl(+1) + tar.gz(+15)
 		{"tool-linux-amd64.tgz", 17},           // unmarked(+3) + tgz(+14)
-		{"tool-linux-amd64.tar.bz2", 9},        // unmarked(+3) + tar.bz2(+6) — grouped with the bz2 family, near the end
+		{"tool-linux-amd64.tar.bz2", 9},        // unmarked(+3) + tar.bz2(+6)
 		{"tool-linux-amd64.tar.xz", 15},        // unmarked(+3) + tar.xz(+12)
-		{"tool-linux-amd64.gz", 16},            // unmarked(+3) + bare gz(+13) — grouped right after tar.gz/tgz
+		{"tool-linux-amd64.gz", 16},            // unmarked(+3) + gz(+13)
 		{"tool-linux-gnu-amd64.zip", 3},        // gnu(+2) + zip(+1)
 		{"tool-linux-amd64.zip", 4},            // unmarked(+3) + zip(+1)
-		// "magnum" contains "gnu" as a substring but not as a delimited segment
-		// ('a' before, 'm' after both block it) — must not earn the gnu bonus.
-		{"tool-magnum-amd64.tar.gz", 18}, // unmarked(+3) + tar.gz(+15), no gnu bonus of its own
+		// "magnum" holds "gnu" only as a substring
+		{"tool-magnum-amd64.tar.gz", 18}, // unmarked(+3) + tar.gz(+15)
 	}
 	for _, c := range cases {
 		if got := secondaryScore(c.name); got != c.want {
@@ -1095,17 +1014,11 @@ func TestSecondaryScore_Windows(t *testing.T) {
 		{"bottom_x86_64-pc-windows-msvc.zip", 17}, // msvc(+2) + zip(+15)
 		{"bottom_x86_64-pc-windows-gnu.zip", 16},  // gnu(+1) + zip(+15)
 		{"bottom_i686-pc-windows-msvc.zip", 17},   // msvc(+2) + zip(+15)
-		// windows' preference is unix's reversed, so tar.gz (unix's most
-		// preferred) is windows' *least* preferred — zip/7z are native there.
-		// secondaryScore picks by longest matching suffix, not list
-		// position, so this still correctly lands on "tar.gz" (+1) rather
-		// than the bare "gz" entry that reversal puts earlier in the list.
+		// windows reverses unix's order; the longest suffix wins, so this is "tar.gz", not "gz"
 		{"tool-windows-msvc.tar.gz", 3}, // msvc(+2) + tar.gz(+1)
 		{"tool-windows-gnu.tar.gz", 2},  // gnu(+1) + tar.gz(+1)
-		// the same longest-suffix rule: "tar.xz" (+4), not the bare "xz" (+6)
-		// that reversal also puts earlier in the list.
 		{"tool-windows-msvc.tar.xz", 6}, // msvc(+2) + tar.xz(+4)
-		{"tool-windows-amd64.zip", 18},  // unmarked(+3) + zip(+15): the default build, above msvc and gnu
+		{"tool-windows-amd64.zip", 18},  // unmarked(+3) + zip(+15): the default build
 	}
 	for _, c := range cases {
 		if got := secondaryScore(c.name); got != c.want {

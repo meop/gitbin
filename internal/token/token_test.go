@@ -48,8 +48,6 @@ func TestEnvNames(t *testing.T) {
 	}
 }
 
-// each variable is for the hosts it names, the environment beats the file, and a
-// self-managed GitLab has the file alone
 func TestLookup_PrecedenceAndScope(t *testing.T) {
 	withHome(t)
 	t.Setenv("GH_HOST", "ghe.example.com")
@@ -77,7 +75,6 @@ func TestLookup_PrecedenceAndScope(t *testing.T) {
 	t.Setenv("GITHUB_ENTERPRISE_TOKEN", "ent2")
 	check("ghe.example.com", token.GitHub, "ent2", "GITHUB_ENTERPRISE_TOKEN")
 	check("github.com", token.GitHub, "ght", "GH_TOKEN")
-	// another Enterprise host has its file, whatever the variables hold
 	if _, err := token.Save("ghe2.example.com", "file-ghe2"); err != nil {
 		t.Fatal(err)
 	}

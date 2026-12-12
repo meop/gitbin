@@ -18,31 +18,23 @@ import (
 	"github.com/meop/golie/manifest"
 )
 
-// ProbeClient is the HTTP client probes use, anonymous and with a timeout. A
-// test swaps it for one that answers as a fake host would.
+// ProbeClient is the anonymous HTTP client probes use, a var so a test can swap it.
 var ProbeClient = &http.Client{Timeout: 15 * time.Second}
 
-// ErrNoProvider is a host where neither a GitLab nor a GitHub Enterprise API
-// answered for the project asked about.
+// ErrNoProvider is a host where neither a GitLab nor a GitHub Enterprise API answered.
 var ErrNoProvider = errors.New("no supported provider answers there")
 
-// builtin are the hosts gitbin knows without being told.
 var builtin = map[string]string{
 	"github.com": GitHub,
 	"gitlab.com": GitLab,
 }
 
-// Hosts answers which provider a host speaks, in this order: built in
-// (github.com is GitHub, gitlab.com is GitLab), the registry's [host] tables,
-// the manifest's host map, then a probe of the host's APIs. A known host is one
-// the first three answer. What a probe finds lasts for this run; Remember
-// copies it into the manifest once something is installed from the host.
+// Hosts answers which provider a host speaks: built in, the registry's [host] tables, the manifest's host map, then a
+// probe. A known host is one the first three answer. A probe lasts for this run; Remember keeps it in the manifest.
 type Hosts struct {
 	// Registry is host to provider, from the registry's [host] tables.
 	Registry map[string]string
-	// Conflicts are the hosts the registry's files give different providers: each
-	// is unusable, so it is neither known nor in the order, and any use of it
-	// reports its error.
+	// Conflicts are the hosts the registry's files disagree on: unusable, neither known nor in the order.
 	Conflicts map[string]error
 	// Manifest is the manifest whose host map is the third answer.
 	Manifest *manifest.Manifest
@@ -62,8 +54,7 @@ func ValidHost(host string) error {
 	return nil
 }
 
-// Conflict is the error of a host the registry's files disagree on, or nil.
-// github.com and gitlab.com are built in and never in conflict.
+// Conflict is the error of a host the registry's files disagree on, or nil. Built-in hosts never conflict.
 func (h *Hosts) Conflict(host string) error {
 	if _, ok := builtin[host]; ok {
 		return nil
@@ -90,8 +81,7 @@ func (h *Hosts) Known(host string) (string, bool) {
 	return "", false
 }
 
-// Order is every known host in host order: github.com, gitlab.com, then the
-// others by name. It decides only the rows of a pick and what -y takes.
+// Order is every known host: github.com, gitlab.com, then the others by name.
 func (h *Hosts) Order() []string {
 	set := map[string]bool{}
 	for host := range h.Registry {
@@ -114,9 +104,8 @@ func (h *Hosts) Order() []string {
 	return append([]string{"github.com", "gitlab.com"}, others...)
 }
 
-// Provider is the provider host speaks. A known host is answered at once; any
-// other is probed for the project at path (anonymously), and what the probe
-// found is kept for this run. A host with a port is turned away.
+// Provider is the provider host speaks, probing an unknown host for the project at path. A host with a port is turned
+// away.
 func (h *Hosts) Provider(ctx context.Context, host, path string) (string, error) {
 	if err := ValidHost(host); err != nil {
 		return "", err
@@ -156,9 +145,7 @@ func (h *Hosts) Found(host, provider string) {
 	h.probed[host] = provider
 }
 
-// Remember records in m the provider a probe found for host, so the next run
-// does not probe again. It is for a host something was installed from: a host
-// that is already known, or was never probed, is left out.
+// Remember records in m the provider a probe found for host. A host already known or never probed is left out.
 func (h *Hosts) Remember(m *manifest.Manifest, host string) {
 	if _, known := h.Known(host); known {
 		return
@@ -175,13 +162,9 @@ func (h *Hosts) Remember(m *manifest.Manifest, host string) {
 	m.Hosts[host] = manifest.Host{Provider: p}
 }
 
-// Probe asks host's APIs about the project at path: GitLab's
-// GET /api/v4/projects/<url-encoded path>, then GitHub Enterprise's
-// GET /api/v3/repos/<path>. Whichever answers is the provider. A host neither
-// answers is ErrNoProvider; one that failed to answer (network, rate limit,
-// server error) is that failure instead, since it may only be down. It is
-// anonymous unless the host has a token of its own, which `auth login <host>`
-// kept for it (never another host's), so a private instance can be probed.
+// Probe asks host's GitLab API, then its GitHub Enterprise API, about the project at path. A host neither answers is
+// ErrNoProvider; a failure to answer is returned instead, since the host may only be down. Only the host's own token
+// is sent, so a private instance can be probed.
 func Probe(ctx context.Context, client *http.Client, host, path string) (string, error) {
 	if err := ValidHost(host); err != nil {
 		return "", err
@@ -194,9 +177,7 @@ func Probe(ctx context.Context, client *http.Client, host, path string) (string,
 	return prov, err
 }
 
-// ProbeUser is Probe for a host with no project in hand: it asks GitLab's
-// GET /api/v4/user, then GitHub Enterprise's GET /api/v3/user, with tok sent
-// to host alone, and gives the provider that answers with the token's user.
+// ProbeUser is Probe with no project: it asks each API's user endpoint with tok and returns the provider and login.
 func ProbeUser(ctx context.Context, client *http.Client, host, tok string) (provider, login string, err error) {
 	if err := ValidHost(host); err != nil {
 		return "", "", err
@@ -226,9 +207,7 @@ func probe(ctx context.Context, client *http.Client, host, tok string, targets [
 	return "", "", fmt.Errorf("%s: %w", host, ErrNoProvider)
 }
 
-// probeOne GETs u, with tok as a Bearer when there is one, and gives the string
-// field of the JSON object that answered, "" when none did; an error only when
-// the host failed to answer rather than say no.
+// probeOne returns field of the JSON answer, "" for a no; an error only when the host failed to answer.
 func probeOne(ctx context.Context, client *http.Client, u, field, tok string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -263,8 +242,7 @@ func probeOne(ctx context.Context, client *http.Client, u, field, tok string) (s
 	return "", nil
 }
 
-// noRedirectToken is client with the redirect rule that keeps a token on its
-// host.
+// noRedirectToken keeps a token on its host across redirects.
 func noRedirectToken(client *http.Client) *http.Client {
 	c := *client
 	c.CheckRedirect = httpc.CheckRedirect

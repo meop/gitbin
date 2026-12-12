@@ -23,7 +23,6 @@ func TestFilterExtracts(t *testing.T) {
 	if got := filterExtracts(extracts, []string{"rg"}); len(got) != 1 || got["rg"].Version != "3" {
 		t.Errorf("exact key match: got %v", got)
 	}
-	// A base name matches both the plain and the versioned install.
 	if got := filterExtracts(extracts, []string{"fzf"}); len(got) != 2 {
 		t.Errorf("base-name match: want fzf and fzf@14, got %v", got)
 	}
@@ -42,7 +41,7 @@ func TestCanonicalKey(t *testing.T) {
 	cases := []struct{ typed, want string }{
 		{"rg", "rg"},
 		{"ripgrep", "rg"},
-		// the pin is carried as typed, behind whatever the name resolves to
+		// the pin is carried as typed
 		{"ripgrep@14", "rg@14"},
 		{"rg@14", "rg@14"},
 		{"rip", "rip"},
@@ -154,12 +153,7 @@ func TestRunList_NameFilter(t *testing.T) {
 	}
 }
 
-// TestRunList_ShowsUriTypeAndTarget guards list's table columns: asset and
-// artifact were tried and dropped (asset can't be shown correctly per-row for
-// a multi-asset package — bins/fonts are discovered from the combined overlay
-// tree with no per-asset attribution kept). source/type/target remain: where
-// the package comes from, what kind of thing this is, and the name the user
-// actually invokes it by.
+// Asset is not a column: bins and fonts come from the combined overlay, with no per-asset attribution.
 func TestRunList_ShowsUriTypeAndTarget(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})
@@ -196,7 +190,6 @@ func TestRunList_NoMatchVsEmpty(t *testing.T) {
 	ui.SetOutput(&buf)
 	t.Cleanup(func() { ui.SetOutput(os.Stdout) })
 
-	// Nothing installed at all.
 	if err := runList(nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +197,6 @@ func TestRunList_NoMatchVsEmpty(t *testing.T) {
 		t.Errorf("empty install set should say 'no packages installed':\n%s", buf.String())
 	}
 
-	// Something installed, but the filter matches nothing.
 	writeManifest(t, &config.Manifest{
 		Sources: map[string]string{"fzf": "github.com/junegunn/fzf"},
 		Extracts: map[string]config.PackageEntry{
@@ -252,8 +244,7 @@ func TestRunList_WithPackages(t *testing.T) {
 	}
 }
 
-// names mode is for a script: with nothing installed, or nothing matching, it
-// prints nothing at all rather than a sentence the script would have to know
+// names mode prints nothing at all when there is nothing to name, for a script
 func TestRunList_NamesModeIsSilentWhenThereIsNothingToName(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})

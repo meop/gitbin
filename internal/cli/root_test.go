@@ -7,10 +7,7 @@ import (
 	"github.com/meop/golie/ui"
 )
 
-// TestNonInteractiveFlag_SetsUIOverride covers the wiring, not just the
-// override itself (see internal/ui for that): parsing --non-interactive
-// through a real cobra Execute must reach ui.Interactive() before the
-// subcommand runs.
+// --non-interactive parsed through cobra must reach ui.Interactive() before the subcommand runs.
 func TestNonInteractiveFlag_SetsUIOverride(t *testing.T) {
 	withHome(t)
 	writeSettings(t, &config.Settings{})

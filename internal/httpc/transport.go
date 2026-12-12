@@ -22,8 +22,7 @@ import (
 type Options struct {
 	// Host is the host's name, as a message gives it.
 	Host string
-	// Authority is the host:port of the API the token is for. A request to any
-	// other authority is sent without it.
+	// Authority is the host:port the token is for; a request elsewhere is sent without it.
 	Authority string
 	// Token is sent as a Bearer to Authority; "" sends nothing.
 	Token string
@@ -35,13 +34,12 @@ type Options struct {
 
 type ttlKey struct{}
 
-// WithTTL says answers to this context's requests younger than ttl are used
-// without asking the host. Older answers are asked about with If-None-Match.
+// WithTTL uses answers younger than ttl without asking the host; older ones are revalidated with If-None-Match.
 func WithTTL(ctx context.Context, ttl time.Duration) context.Context {
 	return context.WithValue(ctx, ttlKey{}, ttl)
 }
 
-// maxCached is the biggest answer kept: API answers, not downloads.
+// maxCached is sized for API answers, not downloads.
 const maxCached = 8 << 20
 
 var (
@@ -49,15 +47,13 @@ var (
 	gates   = map[string]*gate{}
 )
 
-// gate is one host's stop: once it has turned requests away, every request
-// to it is refused with the same error until it resets.
+// once a host has turned requests away, every request to it fails with the same error until it resets
 type gate struct {
 	mu    sync.Mutex
 	err   *RateLimitError
 	until time.Time
 }
 
-// unknownReset is how long a host that gave no reset time is left alone
 const unknownReset = time.Minute
 
 func gateFor(o Options) *gate {
@@ -91,7 +87,7 @@ func (g *gate) close(host string, token bool, resp *http.Response) {
 		return
 	}
 	reset := ResetTime(resp.Header, time.Now())
-	// a 200 that used the last request has no stop to make unless it says when it ends
+	// a 200 that used the last request makes no stop unless it says when the limit ends
 	if resp.StatusCode < 300 && reset.IsZero() {
 		return
 	}
@@ -147,8 +143,7 @@ func (t *transport) cacheable(req *http.Request) bool {
 	return t.o.CacheDir != "" && req.Method == http.MethodGet && !strings.Contains(req.Header.Get("Accept"), "octet-stream")
 }
 
-// replayed are the response headers a kept answer gives back with its body:
-// pagination, which a caller reads to go on to the next page, and the ETag.
+// A kept answer replays pagination headers, which a caller reads for the next page, and the ETag.
 var replayed = []string{"X-Next-Page", "X-Prev-Page", "X-Page", "X-Per-Page", "X-Total", "X-Total-Pages", "Link", "Etag"}
 
 type entry struct {
@@ -200,7 +195,6 @@ func (t *transport) store(path string, e *entry) {
 	_ = os.Rename(tmp.Name(), path)
 }
 
-// keep is the headers of h that a kept answer replays
 func keep(h http.Header) http.Header {
 	out := http.Header{}
 	for _, name := range replayed {
@@ -274,9 +268,7 @@ func (t *transport) conditional(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-// CheckRedirect keeps a token with its host: a redirect to another host is
-// followed without any Authorization, and a redirect from https to http is
-// refused.
+// CheckRedirect follows a redirect to another host without any Authorization, and refuses one from https to http.
 func CheckRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return errors.New("stopped after 10 redirects")

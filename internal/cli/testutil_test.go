@@ -24,10 +24,7 @@ func cmdWithContext() *cobra.Command {
 	return cmd
 }
 
-// cmdWithExpiredContext is for tests asserting gh is NOT found: an already-
-// expired context fails the vendor bootstrap's fetch without touching the
-// network, deterministically simulating "offline" rather than actually
-// racing the real GitHub API.
+// An already-expired context fails a fetch without touching the network.
 func cmdWithExpiredContext() *cobra.Command {
 	cmd := &cobra.Command{}
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now())
@@ -36,8 +33,7 @@ func cmdWithExpiredContext() *cobra.Command {
 	return cmd
 }
 
-// writeFakeShim stamps what shim.IsShim looks for, so a test fixture is a shim
-// gitbin would recognize as its own rather than a stranger's binary.
+// writeFakeShim stamps what shim.IsShim looks for.
 func writeFakeShim(t *testing.T, path string) {
 	t.Helper()
 	extracts, err := store.ExtractsDir()
@@ -56,8 +52,7 @@ func stampedBody(target string) []byte {
 	return append(append([]byte("a wedge template"+target), n...), "SHIM"...)
 }
 
-// setYes and setDryRun are the flags and what root's applyFlags hands ui for
-// them, which a test that runs a command's RunE directly has to do itself.
+// A test running a command's RunE directly has to hand ui the flags itself.
 func setYes(v bool) {
 	yes = v
 	ui.SetAssumeYes(v)
