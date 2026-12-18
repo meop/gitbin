@@ -56,10 +56,10 @@ have no floating latest label. Validate runs `gofmt` and `dprint check`; lint ru
 
 ## Publishing
 
-Bump `VERSION` and push. The pipeline (`.github/workflows/pipeline.yaml`) skips the release if tag `v<VERSION>` exists.
-A version without a hyphen publishes from `main`; a prerelease version (with a hyphen) publishes only from an `rc-*`
-branch. After Validate and the tests on every platform, Release creates a GPG-signed tag and runs GoReleaser: linux and
-windows on amd64 and arm64, darwin on arm64, each archive with `LICENSE`, plus `SHA256SUMS` and its detached signature.
+Releases follow the `git` skill: the version bump goes in the commit with the change, CI tags and publishes a version
+that has no tag yet, a stable version from `main` and a pre-release version only from its `rc-<version>` branch. Here
+the version is in `VERSION`, and a release is GoReleaser's archives for linux and windows on amd64 and arm64 and darwin
+on arm64, each with `LICENSE`, plus `SHA256SUMS` and its signature.
 
 ## Where the code misleads
 
