@@ -265,8 +265,8 @@ tidy` drops a kept host no installed package is on, and one the registry now sta
 [wedge](https://github.com/meop/wedge), whose `mallet` stamps its shims. It says what it checked and what changed. No
 other command looks for a newer one: each uses what is there, and only fetches one where there is none, as on a new
 machine. A release is checked before it is used: its archive against the release's checksums, and those checksums
-against their signature by the meop release key. Shims keep the wedge they were stamped with until `gitbin sync
---reinstall` restamps them. `gitbin upgrade` checks gitbin's own release the same way.
+against their signature by the meop release key. Shims keep the wedge they were stamped with until `gitbin renew`
+restamps them. `gitbin upgrade` checks gitbin's own release the same way.
 
 ## Behavior
 
