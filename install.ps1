@@ -12,10 +12,15 @@ $IsArm64 = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitect
   [System.Runtime.InteropServices.Architecture]::Arm64
 $GoArch = if ($IsArm64) { 'arm64' } else { 'amd64' }
 
+# curl.exe comes with Windows, and Windows PowerShell's own download commands cannot retry
+function Fetch {
+  curl.exe --fail --retry 3 --retry-max-time 30 --location --no-progress-meter @args
+  if ($LASTEXITCODE -ne 0) { throw "download failed: $($args[-1])" }
+}
+
 # plain page and release downloads only: no GitHub API, so no rate limit and no token
 Write-Host "Fetching latest gitbin release: github.com/$GitbinRepo"
-$latest = Invoke-WebRequest -ErrorAction Stop -UseBasicParsing -Method Head -Uri "$Releases/latest"
-$resolved = if ($latest.BaseResponse.ResponseUri) { $latest.BaseResponse.ResponseUri } else { $latest.BaseResponse.RequestMessage.RequestUri }
+$resolved = Fetch --head --output NUL --write-out '%{url_effective}' --url "$Releases/latest"
 $Tag = ([string]$resolved).TrimEnd('/').Split('/')[-1]
 if ($Tag -notmatch '^v\d') {
   Write-Error "Could not read the latest release from $Releases/latest"
@@ -28,8 +33,8 @@ $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomF
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
   Write-Host "  downloading $Releases/download/$Tag/$Asset"
-  Invoke-WebRequest -ErrorAction Stop -UseBasicParsing -Uri "$Releases/download/$Tag/$Asset" -OutFile "$tmp\$Asset"
-  Invoke-WebRequest -ErrorAction Stop -UseBasicParsing -Uri "$Releases/download/$Tag/SHA256SUMS" -OutFile "$tmp\SHA256SUMS"
+  Fetch --output "$tmp\$Asset" --url "$Releases/download/$Tag/$Asset"
+  Fetch --output "$tmp\SHA256SUMS" --url "$Releases/download/$Tag/SHA256SUMS"
 
   $want = (Get-Content "$tmp\SHA256SUMS" | Where-Object { $_ -match " $([regex]::Escape($Asset))$" } | Select-Object -First 1) -split '\s+' | Select-Object -First 1
   $got = (Get-FileHash -Algorithm SHA256 "$tmp\$Asset").Hash.ToLower()

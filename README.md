@@ -7,7 +7,7 @@ A package manager that installs portable apps from GitHub and GitLab releases, t
 **Linux / macOS:**
 
 ```sh
-curl --fail-with-body --location --no-progress-meter --url https://raw.githubusercontent.com/meop/gitbin/main/install.sh | sh
+curl --fail --location --no-progress-meter --url https://raw.githubusercontent.com/meop/gitbin/main/install.sh | sh
 ```
 
 **Windows:**
