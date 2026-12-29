@@ -53,6 +53,8 @@ signs:
 release:
   draft: false
   prerelease: auto
+  # a rerun uploads over the files its first run uploaded
+  replace_existing_artifacts: true
 
 changelog:
   sort: asc
